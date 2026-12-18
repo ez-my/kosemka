@@ -1,7 +1,7 @@
 'use strict';
 /* KoSEMKA v2 · one small script, no framework. Screens: Utama, Murid, Guru (unit, laporan), Admin. */
 
-const VER = '2.5.0';
+const VER = '2.6.0';
 const $ = (s, r = document) => r.querySelector(s);
 const view = $('#view');
 const S = { cfg: null, art: {}, awam: null, sess: null, gis: false, install: null, unitTab: 'hadir', adminTab: 'semak', unitCache: {}, hadirLink: null };
@@ -139,7 +139,7 @@ function drawChrome() {
   const p = S.sess && S.sess.profil;
   const tabs = [['', 'home', 'Utama'], ['murid', 'murid', 'Murid'], ['guru', 'guru', p ? 'Guru' : 'Guru']];
   if (p && p.admin) tabs.push(['admin', 'admin', 'Admin']);
-  const cur = { u: 'guru', lapor: 'guru', kelas: 'guru', opr: 'guru', unit: '', takwim: '' }[route] ?? route;
+  const cur = { u: 'guru', lapor: 'guru', kelas: 'guru', opr: 'guru', arkib: 'guru', unit: '', takwim: '' }[route] ?? route;
   $('#tabs').replaceChildren(...tabs.map(([r, icon, label]) => {
     const a = h('a', { href: '#/' + r, 'aria-current': cur === r ? 'page' : null }, ic(icon), label);
     if (r === 'admin' && S.pending) a.append(h('span', { class: 'badge' }, S.pending));
@@ -159,7 +159,7 @@ async function doInstall() {
 }
 
 /* ---------- router ---------- */
-const ROUTES = { '': home, murid: murid, guru: guru, u: unitPage, lapor: lapor, admin: admin, unit: unitAwam, takwim: takwim, kelas: kelas, opr: opr, wakil: wakilForm };
+const ROUTES = { '': home, murid: murid, guru: guru, u: unitPage, lapor: lapor, admin: admin, unit: unitAwam, takwim: takwim, kelas: kelas, opr: opr, arkib: oprArkib, wakil: wakilForm };
 async function route() {
   const parts = location.hash.replace(/^#\/?/, '').split('/');
   const fn = ROUTES[parts[0]] || home;
@@ -428,6 +428,7 @@ async function guru() {
   box.append(h('a', { class: 'card row', href: '#/wakil', style: 'text-decoration:none' },
     h('span', { class: 'uicon sm t-kelab' }, ic('plus')),
     h('div', { class: 'grow' }, h('b', {}, 'Wakil & pencapaian'), h('div', { class: 'muted small' }, 'Rekod murid mewakili sekolah, daerah atau negeri'))));
+  box.append(h('a', { class: 'btn block', href: '#/arkib' }, ic('print'), 'Arkib OPR'));
   const analysisBody = h('div', { class: 'stack', 'aria-live': 'polite' });
   const analysis = h('details', { class: 'card', style: 'padding:12px 16px' },
     h('summary', { style: 'cursor:pointer;font-weight:700' }, 'Analisis PAJSK staf'), analysisBody);
@@ -543,10 +544,11 @@ async function unitPage(id) {
   };
   const reports = () => h('div', { class: 'stack', style: 'margin-top:12px' },
     h('a', { class: 'btn gold block', href: '#/lapor/' + id }, ic('plus'), 'Laporan aktiviti baharu'),
-    d.aktiviti.length ? h('div', { class: 'list' }, d.aktiviti.map(a => { const x = dmy(a.tarikh); return h('a', { class: 'li', href: a.status === 'PEMBETULAN' ? '#/lapor/' + id + '/' + a.id : '#/opr/' + a.id },
+    h('a', { class: 'btn block', href: '#/arkib/' + id }, ic('print'), 'Arkib OPR'),
+    d.aktiviti.length ? h('div', { class: 'list' }, d.aktiviti.map(a => { const x = dmy(a.tarikh); const returned = a.status === 'PEMBETULAN'; return h('div', { class: 'li opr-row' },
       h('div', { class: 'date' }, h('b', {}, x.d), h('span', {}, x.m)),
-      h('div', { class: 'grow' }, h('div', { class: 't' }, a.tajuk), h('div', { class: 's' }, [a.peserta ? a.peserta + ' peserta' : '', a.gambar ? a.gambar + ' gambar' : '', a.sebab ? 'Pembetulan: ' + a.sebab : ''].filter(Boolean).join(' · '))),
-      statusPill(a.status), ic('next')); })) : emptyBox('Belum ada laporan untuk unit ini.'));
+      h('div', { class: 'grow' }, h('b', {}, raw(a.tajuk)), h('div', { class: 'muted small' }, [a.peserta ? a.peserta + ' peserta' : '', a.gambar ? a.gambar + ' gambar' : '', a.sebab ? 'Pembetulan: ' + a.sebab : ''].filter(Boolean).join(' · '))),
+      statusPill(a.status), a.status === 'LULUS' ? oprLink(a) : h('a', { class: 'btn sm', href: returned ? '#/lapor/' + id + '/' + a.id : '#/opr/' + a.id }, returned ? 'Baiki laporan' : 'Lihat laporan')); })) : emptyBox('Belum ada laporan untuk unit ini.'));
   view.replaceChildren(head, seg, body);
   draw();
 }
@@ -753,7 +755,7 @@ async function admin() {
     Promise.resolve().then(() => ({ semak: adminReview, guru: adminGuru, murid: adminMurid, unit: adminUnits, ai: adminAsk })[S.adminTab](body))
       .catch(e => body.replaceChildren(h('div', { class: 'note-box' }, e.message)));
   };
-  view.append(h('h1', { style: 'margin-bottom:12px' }, 'Panel admin'), seg, body);
+  view.append(h('div', { class: 'uhead' }, h('h1', { class: 'grow' }, 'Panel admin'), h('a', { class: 'btn sm', href: '#/arkib' }, ic('print'), 'Arkib OPR')), seg, body);
   draw();
 }
 async function adminReview(body) {
@@ -782,7 +784,7 @@ function reviewCard(a, body) {
     a.objektif ? h('div', { class: 'note' }, h('b', {}, 'Objektif: '), raw(a.objektif)) : null,
     a.catatan ? h('div', { class: 'note' }, raw(a.catatan)) : null,
     a.hasil ? h('div', { class: 'note' }, h('b', {}, 'Hasil: '), raw(a.hasil)) : null,
-    h('a', { class: 'link', href: '#/opr/' + a.id }, 'Pratonton OPR' + (a.tarikhHadir ? ' + lampiran kehadiran' : '')),
+    h('a', { class: 'link', href: '#/opr/' + a.id + '/semakan' }, 'Pratonton OPR' + (a.tarikhHadir ? ' + lampiran kehadiran' : '')),
     a.gambar ? h('button', { class: 'link', onclick: async e => { const b = e.currentTarget; b.textContent = t('Memuatkan…'); try { const ps = await api('gambar', { id: a.id }); thumbs.replaceChildren(...ps.map(src => h('img', { src, alt: '' }))); b.remove(); } catch (err) { b.textContent = t('Cuba lagi'); toast(err.message, true); } } }, 'Lihat ' + a.gambar + ' gambar') : null,
     thumbs, reason, h('div', { class: 'row' }, ok, back));
 }
@@ -973,30 +975,102 @@ async function kelas(kod) {
     h('div', { style: 'margin:12px 0 8px' }, q), list);
 }
 
+/* ---------- Approved reports archive ---------- */
+function oprLink(a, from) {
+  return h('a', { class: 'btn sm primary opr-action', href: '#/opr/' + encodeURIComponent(a.id) + (from ? '/' + from : ''),
+    'aria-label': t('Jana OPR') + ': ' + a.tajuk }, ic('print'), 'Jana OPR');
+}
+async function oprArkib(unitId) {
+  if (!S.sess) return signInView();
+  const box = h('section', { class: 'stack' });
+  const output = h('div', { class: 'stack', 'aria-live': 'polite' });
+  const q = h('input', { class: 'input', type: 'search', placeholder: 'Cari tajuk atau unit', 'aria-label': 'Cari tajuk atau unit' });
+  const unit = h('select', { class: 'input', 'aria-label': 'Tapis mengikut unit' }, h('option', { value: '' }, 'Semua unit'));
+  let latest = 0, initialized = false, next = null, loading = false;
+  const more = h('button', { type: 'button', class: 'btn block', hidden: true }, 'Tunjuk lagi');
+  const list = h('div', { class: 'list' });
+  const fetchPage = async (offset = 0) => {
+    const seq = ++latest;
+    loading = true; more.hidden = true;
+    if (!offset) { list.replaceChildren(); output.replaceChildren(h('p', { class: 'muted small' }, 'Memuatkan…')); }
+    try {
+      const d = await api('laporanLulus', { unitId: initialized ? unit.value : unitId || '', q: q.value, offset });
+      if (seq !== latest || !box.isConnected) return;
+      if (!initialized) {
+        initialized = true;
+        unit.append(...d.units.map(u => h('option', { value: u.id }, raw(u.nama))));
+        unit.value = unitId || '';
+      }
+      if (!d.laporan.length && !offset) { output.replaceChildren(emptyBox('Tiada laporan disahkan')); return; }
+      list.append(...d.laporan.map(a => h('div', { class: 'li opr-row' },
+        h('div', { class: 'grow' }, h('b', {}, raw(a.tajuk)), h('div', { class: 'muted small' }, raw(a.unit + ' · ' + fmtDate(a.tarikh)))),
+        oprLink(a, unit.value ? 'arkib-' + unit.value : 'arkib'))));
+      output.replaceChildren(list);
+      next = d.next; more.hidden = next == null;
+    } catch (e) {
+      if (seq === latest && box.isConnected) output.replaceChildren(h('div', { class: 'note-box' }, e.message));
+    } finally { if (seq === latest) loading = false; }
+  };
+  more.onclick = () => { if (!loading && next != null) fetchPage(next); };
+  unit.onchange = () => fetchPage();
+  box.append(h('a', { class: 'link', href: unitId ? '#/u/' + unitId : '#/guru' }, 'Kembali'),
+    h('h1', {}, 'Arkib OPR'),
+    h('form', { class: 'opr-filters', onsubmit: e => { e.preventDefault(); fetchPage(); } }, unit, q,
+      h('button', { class: 'btn primary', type: 'submit' }, 'Cari')),
+    output, more);
+  view.append(box);
+  await fetchPage();
+}
+
 /* ---------- One-page report (OPR), printable ---------- */
-async function opr(rid) {
-  if (!S.sess) { location.hash = '#/guru'; return; }
-  view.append(h('div', { class: 'muted small' }, 'Memuatkan…'));
+async function opr(rid, from) {
+  if (!S.sess) return signInView();
+  const session = S.sess.s, load = h('div', { class: 'muted small' }, 'Memuatkan…');
+  view.append(load);
   const r = await api('opr', { id: rid });
+  if (!load.isConnected || S.sess?.s !== session) return;
+  const approved = r.status === 'LULUS';
   const appendix = h('input', { type: 'checkbox' });
-  const sheet = h('article', { class: 'opr' },
-    h('header', {}, h('img', { src: 'icons/icon-192.png', alt: '' }), h('div', { class: 'grow' }, h('small', {}, 'SMK Katholik · Kokurikulum'), h('b', {}, 'Laporan Satu Halaman')), r.status !== 'LULUS' ? statusPill(r.status) : null),
-    h('h1', {}, raw(r.tajuk)),
-    h('dl', { class: 'meta' }, [[raw('Unit'), r.unit], ['Tarikh', fmtDate(r.tarikh)], ['Tempat', r.tempat || '–'], ['Peserta', r.peserta || '–']].map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v)))),
-    [['Objektif', r.objektif], [LANG === 'en' ? raw('Activity') : 'Aktiviti', r.catatan], ['Hasil', r.hasil]].filter(x => x[1]).map(([k, v]) => h('section', {}, h('h2', {}, k), h('p', {}, raw(v)))),
-    r.gambar.length ? h('div', { class: 'pics n' + r.gambar.length }, r.gambar.map(src => h('img', { src, alt: '' }))) : null,
-    h('footer', {}, h('div', {}, h('small', {}, 'Disediakan oleh'), h('b', {}, title(r.guru) || '–')), h('div', {}, h('small', {}, 'Guru penasihat'), h('b', {}, r.penasihat.map(title).join(', ') || '–'))),
-    r.kehadiran.length ? h('section', { class: 'appx' }, h('h2', {}, 'Lampiran kehadiran · ' + fmtDate(r.tarikhHadir) + ' · ' + r.kehadiran.filter(k => k.hadir).length + '/' + r.kehadiran.length + ' hadir'),
-      h('ol', {}, r.kehadiran.map(k => h('li', { class: k.hadir ? '' : 'absent' }, h('span', {}, title(k.nama)), h('span', {}, k.kelas), h('b', {}, k.hadir ? 'Hadir' : 'Tidak hadir'))))) : null);
-  const sync = () => sheet.classList.toggle('with-appx', appendix.checked);
-  appendix.addEventListener('change', sync);
-  view.replaceChildren(
-    h('div', { class: 'uhead no-print' }, h('button', { class: 'iconbtn', 'aria-label': 'Kembali', onclick: () => history.back() }, ic('back')),
-      h('div', { class: 'grow' }, h('h1', { style: 'font-size:19px' }, 'OPR'), h('div', { class: 'muted small' }, r.unit)),
-      h('button', { class: 'btn primary sm', onclick: () => window.print() }, ic('print'), 'Cetak / PDF')),
+  const ref = String(r.id || '').replace(/^A/, 'OPR-');
+  const sections = [['Objektif', r.objektif], ['Pelaksanaan', r.catatan], ['Hasil', r.hasil]].filter(([, v]) => String(v || '').trim());
+  const photos = (r.gambar || []).map((src, i) => h('figure', {}, h('img', { src, alt: t('Foto aktiviti') + ' ' + (i + 1), loading: 'eager' })));
+  const meta = [['Unit', r.unit], ['Tarikh', fmtDate(r.tarikh)], ['Tempat', r.tempat || '—'], ['Peserta', r.peserta || '—']];
+  const paper = h('article', { class: 'opr' },
+    h('header', { class: 'opr-brand' },
+      h('img', { class: 'opr-crest', src: 'icons/school-crest.svg', alt: 'Lencana SMK Katholik' }),
+      h('div', { class: 'opr-brand-name' }, h('b', {}, 'SMK Katholik'), h('small', {}, 'Unit Kokurikulum')),
+      h('div', { class: 'opr-ref' }, h('small', {}, 'Rujukan laporan'), h('b', {}, raw(ref)))),
+    h('div', { class: 'opr-title' }, h('p', {}, 'Laporan Satu Halaman (OPR)'), h('h1', {}, raw(r.tajuk)),
+      h('span', { class: 'opr-state' }, approved ? 'Laporan disahkan' : 'Pratonton · Belum disahkan')),
+    h('dl', { class: 'meta' }, meta.map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, raw(v))))),
+    sections.length ? h('div', { class: 'opr-copy' }, sections.map(([k, v], i) => h('section', {},
+      h('h2', {}, h('span', { 'aria-hidden': 'true' }, raw(String(i + 1).padStart(2, '0'))), k), h('p', {}, raw(v))))) : null,
+    photos.length ? h('section', { class: 'opr-evidence' }, h('h2', {}, 'Bukti bergambar'), h('div', { class: 'pics n' + photos.length }, photos)) : null,
+    h('footer', {}, h('div', {}, h('small', {}, 'Disediakan oleh'), h('b', {}, raw(r.guru || '—'))),
+      h('div', {}, h('small', {}, 'Guru penasihat'), h('b', {}, raw((r.penasihat || []).join(', ') || '—')))),
+    r.kehadiran.length ? h('section', { class: 'appx' }, h('h2', {}, 'Lampiran kehadiran'),
+      h('p', { class: 'opr-appx-summary' }, raw(fmtDate(r.tarikhHadir) + ' · ' + r.kehadiran.filter(k => k.hadir).length + '/' + r.kehadiran.length + ' ' + t('Hadir'))),
+      h('ol', {}, r.kehadiran.map(k => h('li', { class: k.hadir ? '' : 'absent' }, h('span', {}, raw(k.nama)), h('span', {}, raw(k.kelas)), h('b', {}, k.hadir ? 'Hadir' : 'Tidak hadir'))))) : null);
+  appendix.onchange = () => paper.classList.toggle('with-appx', appendix.checked);
+  const print = h('button', { class: 'btn primary sm', onclick: async () => {
+    print.disabled = true;
+    try {
+      await Promise.race([Promise.allSettled([...paper.querySelectorAll('img')].map(img => img.decode())), new Promise(resolve => setTimeout(resolve, 2500))]);
+      if (!paper.isConnected || S.sess?.s !== session) return;
+      const oldTitle = document.title;
+      document.title = ref + ' - ' + r.tajuk;
+      try { window.print(); } finally { document.title = oldTitle; }
+    } finally { print.disabled = false; }
+  } }, ic('print'), 'Cetak / PDF');
+  const fallback = from === 'arkib' ? '#/arkib' : /^arkib-[A-Z]\d+$/i.test(from || '') ? '#/arkib/' + from.slice(6)
+    : from === 'semakan' ? '#/admin' : r.unitId ? '#/u/' + r.unitId : '#/guru';
+  view.replaceChildren(h('div', { class: 'uhead no-print opr-toolbar' },
+      h('a', { class: 'iconbtn', href: fallback, 'aria-label': 'Kembali', onclick: () => { if (r.unitId && !from) S.unitTab = 'lapor'; } }, ic('back')),
+      h('div', { class: 'grow' }, h('b', {}, approved ? 'OPR' : 'Pratonton OPR'), h('div', { class: 'muted small' }, raw(r.unit))),
+      approved ? print : null),
     r.kehadiran.length ? h('label', { class: 'switch no-print', style: 'margin-bottom:12px' }, appendix, h('span', { class: 'grow' }, 'Sertakan lampiran kehadiran', h('span', {}, 'Staf sahaja. Nama murid tidak dipaparkan kepada umum.'))) : null,
     r.sebab && r.status === 'PEMBETULAN' ? h('div', { class: 'note-box no-print', style: 'margin-bottom:12px' }, 'Catatan admin: ' + r.sebab) : null,
-    sheet);
+    paper);
 }
 
 /* ---------- Admin: teachers, roles and coverage ---------- */
