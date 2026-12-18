@@ -314,6 +314,18 @@ textarea.input.short { min-height: 64px; }
 .bandrow .num { text-align: right; }
 .band { display: flex; height: 10px; border-radius: 5px; overflow: hidden; gap: 2px; }
 .band i { display: block; min-width: 3px; }
+.bandrow.wide { grid-template-columns: 92px 1fr 40px; }
+.bandrow.wide > b { color: var(--ink2); }
+.bandrow.wide > b small { font: 400 12px var(--body); color: var(--ink3); }
+.dumb { display: grid; grid-template-columns: 28px 1fr 84px; gap: 8px; align-items: center; min-height: 26px; }
+.dumb > b { font: 600 13px var(--display); color: var(--ink3); }
+.dumb .num { text-align: right; color: var(--ink2); }
+.dumb .track { position: relative; height: 12px; }
+.dumb .track::before { content: ''; position: absolute; left: 0; right: 0; top: 5px; height: 2px; border-radius: 1px; background: var(--line); }
+.dumb .span { position: absolute; top: 5px; height: 2px; background: var(--ink3); }
+.dumb .pt { position: absolute; top: 1px; width: 10px; height: 10px; margin-left: -5px; border-radius: 50%; box-shadow: 0 0 0 2px var(--card); }
+.dumb.axis { min-height: 0; }
+.dumb.axis .ends { display: flex; justify-content: space-between; font-size: 11px; color: var(--ink3); font-variant-numeric: tabular-nums; }
 
 /* Public unit page */
 .people { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }

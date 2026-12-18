@@ -97,6 +97,8 @@ const EN = {
   'Disediakan oleh': 'Prepared by', 'Hadir': 'Present', 'Tidak hadir': 'Absent', 'Cetak / PDF': 'Print / PDF',
   'Sertakan lampiran kehadiran': 'Include the attendance appendix', 'Staf sahaja. Nama murid tidak dipaparkan kepada umum.': 'Staff only. Student names are never shown to the public.',
   'Pentadbir': 'Administrator',
+  'Markah PAJSK ikut jantina': 'PAJSK scores by gender', 'Lelaki': 'Boys', 'Perempuan': 'Girls', 'Purata ikut tingkatan': 'Average by form',
+  'Jantina dikira daripada digit akhir MyKad.': 'Gender is taken from the last MyKad digit.',
   'Sambutan Hari Kemerdekaan': 'Independence Day Celebration', 'Pesta Tanglung': 'Mid-Autumn Lantern Festival',
   'Karnival Kokurikulum & Hari Kantin': 'Co-curriculum Carnival & Canteen Day', 'Karnival Stemosaurus': 'Stemosaurus STEM Carnival', 'Notis privasi': 'Privacy notice',
   // admin teachers
