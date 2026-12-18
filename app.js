@@ -872,45 +872,135 @@ function adminAsk(body) {
 }
 
 /* ---------- Public unit page: advisers, notes, approved activities ---------- */
-const PAGE_LABEL = [['info', 'Maklumat unit'], ['aktiviti', 'Aktiviti mingguan'], ['ajk', 'Jawatankuasa'], ['pengumuman', 'Pengumuman']];
+const PAGE_LABEL = [['pengumuman', 'Pengumuman Semasa'], ['ajk', 'Carta Organisasi'], ['info', 'Maklumat unit'], ['aktiviti', 'Aktiviti mingguan']];
+function unitOrg(text) {
+  const levels = [[], [], [], []];
+  String(text || '').split(/\r?\n/).map(l => l.trim()).filter(Boolean).forEach(line => {
+    const split = line.indexOf(':');
+    const role = split > 0 ? line.slice(0, split).trim() : 'AJK';
+    const name = split > 0 ? line.slice(split + 1).trim() : line;
+    if (!name) return;
+    const key = role.toLowerCase().replace(/\s+/g, ' ');
+    const level = /^(pengerusi|presiden|kapten|ketua)$/.test(key) ? 0
+      : /^(naib|timbalan|penolong)\b/.test(key) ? 1 : /^(setiausaha|bendahari)\b/.test(key) ? 2 : 3;
+    levels[level].push(h('li', {}, h('small', {}, raw(role)), h('b', {}, raw(name))));
+  });
+  return levels.some(tier => tier.length)
+    ? h('div', { class: 'unit-org' }, levels.filter(tier => tier.length).map(tier => h('ul', {}, tier)))
+    : h('p', { class: 'unit-message' }, 'Carta belum diisi untuk tahun ini.');
+}
+
 async function unitAwam(id) {
-  view.append(h('div', { class: 'muted small' }, 'Memuatkan…'));
-  const [d] = await Promise.all([api('unitAwam', { unitId: id }), getAwam().catch(() => null)]);
-  const p = S.sess && S.sess.profil;
-  const mine = p && (p.admin || (p.unit || []).some(x => x.id === id));
-  const body = h('div', { class: 'stack' });
-  const draw = (d, editing) => {
-    const filled = PAGE_LABEL.filter(([k]) => d.halaman[k]);
-    const pageCards = editing ? editor(d) : filled.length
-      ? h('div', { class: 'card notes' }, filled.map(([k, l]) => h('div', {}, h('h3', {}, l), h('p', {}, raw(d.halaman[k])))),
-          d.halaman.dikemaskini ? h('div', { class: 'muted small' }, 'Dikemas kini ' + fmtDate(String(d.halaman.dikemaskini).slice(0, 10))) : null)
-      : emptyBox(mine ? 'Halaman ini masih kosong. Tekan Edit untuk isi.' : 'Guru penasihat belum mengisi halaman ini.');
-    body.replaceChildren(
-      d.penasihat.length ? h('div', { class: 'people' }, d.penasihat.map(g => h('div', { class: 'person' }, h('span', { class: 'avatar initials' }, initials(title(g.nama))), h('div', {}, h('b', {}, title(g.nama)), h('span', {}, g.peranan)))))
-        : h('div', { class: 'note-box' }, 'Belum ada guru penasihat.'),
-      pageCards,
-      d.aktiviti.length ? h('section', {}, h('div', { class: 'sec-h' }, h('h2', {}, 'Aktiviti')), h('div', { class: 'list' }, d.aktiviti.map(a => { const x = dmy(a.tarikh); return h('div', { class: 'li' },
-        a.gambar ? h('div', { class: 'thumb', style: `background-image:url("${a.gambar}")`, role: 'img', 'aria-label': a.tajuk }) : h('div', { class: 'date' }, h('b', {}, x.d), h('span', {}, x.m)),
-        h('div', { class: 'grow' }, h('div', { class: 't' }, a.tajuk), h('div', { class: 's' }, fmtDate(a.tarikh) + (a.peserta ? ' · ' + a.peserta + ' peserta' : '')))); }))) : null);
+  const year = selectedYear(), session = S.sess?.s;
+  const loading = h('div', { class: 'muted small' }, 'Memuatkan…');
+  view.append(loading);
+  const d = await api('unitAwam', { unitId: id, tahun: year });
+  if (!loading.isConnected || year !== selectedYear()) return;
+  const p = S.sess?.profil;
+  const mine = !!(p && (p.admin || (p.unit || []).some(x => x.id === id)));
+  const body = h('div', { class: 'unit-sections' });
+  let staff = null, staffError = false;
+  const section = (n, title, inside, extra) => h('section', { class: 'unit-section', 'aria-labelledby': 'unit-section-' + n },
+    h('header', { class: 'unit-section-head' }, h('span', { 'aria-hidden': 'true' }, String(n).padStart(2, '0')),
+      h('h2', { id: 'unit-section-' + n }, title), extra || null), inside);
+  const photoGrid = (sources, name) => h('div', { class: 'unit-gallery-grid' },
+    sources.slice(0, 4).map((src, i) => {
+      const im = h('img', { src, loading: 'lazy', alt: t('Foto aktiviti') + ' ' + (i + 1) + ' · ' + name });
+      im.onerror = () => im.replaceWith(h('span', { class: 'unit-photo-fallback' }, 'Gambar tidak tersedia.'));
+      return h('figure', {}, im);
+    }));
+  const photoCard = (a, n) => {
+    const label = h('div', { class: 'unit-photo-title' }, h('b', {}, raw(a.tajuk)), h('small', {}, raw(fmtDate(a.tarikh))));
+    if (!a.id) return h('article', { class: 'unit-photo-report' }, label, photoGrid(a.galeri || [a.gambar], a.tajuk));
+    const photos = h('div', { class: 'unit-photo-slot', 'aria-live': 'polite' });
+    const trigger = h('button', { type: 'button', class: 'btn sm' }, ic('camera'), 'Lihat ' + a.jumlahGambar + ' gambar');
+    trigger.onclick = async () => {
+      if (trigger.disabled) return;
+      busy(trigger, true, 'Memuatkan…');
+      try {
+        const sources = await api('gambar', { id: a.id });
+        if (!photos.isConnected || S.sess?.s !== session) return;
+        photos.replaceChildren(sources.length ? photoGrid(sources, a.tajuk) : h('p', { class: 'unit-message' }, 'Gambar tidak tersedia.'));
+      } catch (err) {
+        if (photos.isConnected) { busy(trigger, false); toast(err.message, true); }
+      }
+    };
+    photos.append(trigger);
+    if (n === 0) queueMicrotask(() => { if (photos.isConnected) trigger.click(); });
+    return h('article', { class: 'unit-photo-report' }, label, photos, oprLink(a, 'unit-' + id));
   };
-  const editor = (d) => {
-    const f = {};
-    const lim = { info: 600, aktiviti: 1000, ajk: 900, pengumuman: 1000 };
+  const roster = () => {
+    if (!mine) return h('p', { class: 'unit-message' }, 'Senarai nama untuk guru penasihat dan admin sahaja.');
+    if (!staff) return staffState();
+    if (!staff.roster) return h('p', { class: 'unit-message' }, 'Senarai ahli belum tersedia untuk tahun ini.');
+    if (!staff.ahli.length) return h('p', { class: 'unit-message' }, 'Belum ada ahli yang direkodkan.');
+    const groups = new Map();
+    staff.ahli.forEach(m => {
+      const key = String(m.tingkatan || '');
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(m);
+    });
+    return h('div', { class: 'unit-roster' },
+      [...groups].map(([form, members]) => h('details', {},
+        h('summary', {}, form ? 'Tingkatan ' + form : 'Tingkatan belum ditetapkan', h('span', { class: 'unit-roster-count' }, members.length)),
+        h('ul', {}, members.map(m => h('li', {}, h('b', {}, raw(m.nama)), h('span', {}, raw([m.kelas, m.jawatan].filter(Boolean).join(' · ')))))))));
+  };
+  const staffState = () => staffError
+    ? h('p', { class: 'unit-message' }, 'Rekod staf tidak dapat dimuatkan.', ' ', h('button', { class: 'btn sm', type: 'button', onclick: () => loadStaff() }, 'Cuba lagi'))
+    : h('p', { class: 'unit-message' }, 'Memuatkan…');
+  const draw = (editing = false) => {
+    const photos = staff ? staff.laporan : (d.aktiviti || []).filter(a => a.galeri?.length || a.gambar);
+    const notes = ['info', 'aktiviti'].filter(k => d.halaman[k]);
+    body.replaceChildren(
+      section(1, 'Kehadiran & Laporan', h('a', { class: 'btn primary block', href: mine ? '#/u/' + id : '#/guru' },
+        ic('guru'), mine ? 'Buka rekod unit' : 'Log masuk guru')),
+      section(2, 'Guru Penasihat', d.penasihat.length ? h('ul', { class: 'unit-advisers' },
+        d.penasihat.map(g => h('li', {}, h('span', { class: 'avatar initials', 'aria-hidden': 'true' }, initials(title(g.nama))),
+          h('div', {}, h('b', {}, raw(title(g.nama))), h('small', {}, g.peranan)))))
+        : h('p', { class: 'unit-message' }, 'Belum ada guru penasihat.')),
+      section(3, 'Pengumuman Semasa', editing ? editor() : h('div', { class: 'unit-announcement' },
+        h('p', {}, d.halaman.pengumuman ? raw(d.halaman.pengumuman) : 'Tiada pengumuman untuk tahun ini.'),
+        notes.length ? h('details', { class: 'unit-notes' }, h('summary', {}, 'Maklumat unit'),
+          PAGE_LABEL.filter(([k]) => notes.includes(k)).map(([k, l]) => h('div', {}, h('b', {}, l), h('p', {}, raw(d.halaman[k]))))) : null),
+        mine && staff && !editing ? h('button', { class: 'btn sm', type: 'button', onclick: () => draw(true) }, 'Edit halaman') : null),
+      section(4, 'Gambar Laporan Semasa', photos.length
+        ? h('div', { class: 'unit-photo-list' }, photos.map(photoCard))
+        : h('p', { class: 'unit-message' }, 'Tiada gambar laporan untuk tahun ini.')),
+      section(5, 'Carta Organisasi', mine ? staff ? unitOrg(staff.ajk || staff.ahli.filter(m => m.jawatan && !/^ahli(?: biasa)?$/i.test(String(m.jawatan).trim())).map(m => m.jawatan + ': ' + m.nama).join('\n')) : staffState()
+        : h('p', { class: 'unit-message' }, 'Carta jawatankuasa untuk guru penasihat dan admin sahaja.'), h('span', { class: 'unit-year' }, raw(year))),
+      section(6, 'Senarai Ahli Mengikut Tingkatan', roster(), h('span', { class: 'unit-year' }, raw(year))));
+  };
+  const editor = () => {
+    const f = {}, lim = { info: 600, aktiviti: 1000, ajk: 900, pengumuman: 1000 };
     const save = h('button', { class: 'btn primary grow', type: 'submit' }, ic('check'), 'Simpan halaman');
-    return h('form', { class: 'card stack', onsubmit: async e => {
+    return h('form', { class: 'unit-editor stack', onsubmit: async e => {
       e.preventDefault(); busy(save, true, 'Menyimpan');
-      try { const nd = await api('halaman', Object.assign({ unitId: id }, Object.fromEntries(Object.entries(f).map(([k, el]) => [k, el.value])))); toast('Halaman unit disimpan'); draw(nd, false); }
-      catch (err) { toast(err.message, true); busy(save, false); }
-    } }, PAGE_LABEL.map(([k, l]) => h('label', { class: 'field' }, h('span', {}, l), f[k] = h('textarea', { class: 'input short', maxlength: String(lim[k]) }, raw(d.halaman[k])))),
-      h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: () => draw(d, false) }, 'Batal'), save));
+      const values = Object.fromEntries(Object.entries(f).map(([k, el]) => [k, el.value]));
+      try {
+        const nd = await api('halaman', { unitId: id, tahun: year, ...values });
+        if (!body.isConnected || S.sess?.s !== session) return;
+        Object.assign(d, nd); staff.ajk = values.ajk.trim(); toast('Halaman unit disimpan'); draw();
+      } catch (err) { toast(err.message, true); busy(save, false); }
+    } }, PAGE_LABEL.map(([k, l]) => h('label', { class: 'field' }, h('span', {}, l),
+      f[k] = h('textarea', { class: 'input short', maxlength: String(lim[k]), placeholder: k === 'ajk' ? 'Satu jawatan setiap baris. Contoh: Pengerusi: Nama' : null },
+        raw(k === 'ajk' ? staff.ajk : d.halaman[k])))),
+      h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: () => draw() }, 'Batal'), save));
+  };
+  const loadStaff = async () => {
+    staffError = false; draw();
+    try {
+      const next = await api('unitRingkasan', { unitId: id, tahun: year });
+      if (!body.isConnected || S.sess?.s !== session || selectedYear() !== year) return;
+      staff = next; draw();
+    } catch (e) { if (body.isConnected) { staffError = true; draw(); } }
   };
   view.replaceChildren(
-    h('div', { class: 'uhead' }, h('a', { class: 'iconbtn', href: mine ? '#/u/' + id : '#/', 'aria-label': 'Kembali' }, ic('back')), unitIcon(d.unit, 'lg'),
-      h('div', { class: 'grow' }, h('h1', { style: 'font-size:19px' }, d.unit.nama), h('div', { class: 'muted small' }, d.ahli + ' ahli · ' + d.sesi + ' perjumpaan · ' + d.aktiviti.length + ' aktiviti')),
-      mine ? h('button', { class: 'iconbtn', 'aria-label': 'Edit halaman', title: 'Edit halaman', onclick: () => draw(d, true) }, ic('edit')) : null),
-    mine ? h('a', { class: 'btn block', href: '#/u/' + id, style: 'margin-bottom:12px' }, ic('guru'), 'Kehadiran & laporan') : null,
+    h('div', { class: 'uhead unit-summary-head' }, h('a', { class: 'iconbtn', href: '#/', 'aria-label': 'Kembali' }, ic('back')), unitIcon(d.unit, 'lg'),
+      h('div', { class: 'grow' }, h('div', { class: 'muted small' }, 'Halaman unit'), h('h1', {}, raw(d.unit.nama)),
+        h('div', { class: 'muted small' }, [d.ahli == null ? '' : d.ahli + ' ahli', d.sesi + ' perjumpaan', d.aktiviti.length + ' aktiviti'].filter(Boolean).join(' · ')))),
     body);
-  draw(d, false);
+  draw();
+  if (mine) await loadStaff();
 }
 
 /* ---------- Programme calendar ---------- */
@@ -1106,7 +1196,7 @@ async function opr(rid, from) {
     } finally { print.disabled = false; }
   } }, ic('print'), 'Cetak / PDF');
   const fallback = from === 'arkib' ? '#/arkib' : /^arkib-[A-Z]\d+$/i.test(from || '') ? '#/arkib/' + from.slice(6)
-    : from === 'semakan' ? '#/admin' : r.unitId ? '#/u/' + r.unitId : '#/guru';
+    : /^unit-[A-Z]\d+$/i.test(from || '') ? '#/unit/' + from.slice(5) : from === 'semakan' ? '#/admin' : r.unitId ? '#/u/' + r.unitId : '#/guru';
   view.replaceChildren(h('div', { class: 'uhead no-print opr-toolbar' },
       h('a', { class: 'iconbtn', href: fallback, 'aria-label': 'Kembali', onclick: () => { if (r.unitId && !from) S.unitTab = 'lapor'; } }, ic('back')),
       h('div', { class: 'grow' }, h('b', {}, approved ? 'OPR' : 'Pratonton OPR'), h('div', { class: 'muted small' }, raw(r.unit))),
