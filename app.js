@@ -1,7 +1,7 @@
 'use strict';
 /* KoSEMKA v2 · one small script, no framework. Screens: Utama, Murid, Guru (unit, laporan), Admin. */
 
-const VER = '2.8.0';
+const VER = '2.8.1';
 const BASE_YEAR = '2026';
 let yearOverride = '';
 const currentYear = () => todayISO().slice(0, 4);

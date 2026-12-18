@@ -7,6 +7,10 @@
 let LANG = localStorage.getItem('ko.bahasa') === 'en' ? 'en' : 'ms';
 
 const EN = {
+  "Penolong Kanan Kokurikulum": "Senior Assistant for Co-curricular Affairs",
+  "Disahkan oleh": "Approved by",
+  "Guru Pengiring": "Accompanying Teacher",
+  "Disediakan oleh": "Prepared by",
   "Penglibatan & Pencapaian": "Participation & Achievements",
   "Penglibatan & Pencapaian untuk disahkan": "Participation & Achievements pending approval",
   "Rekod penglibatan dan pencapaian murid": "Record student participation and achievements",
