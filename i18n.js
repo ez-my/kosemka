@@ -7,6 +7,9 @@
 let LANG = localStorage.getItem('ko.bahasa') === 'en' ? 'en' : 'ms';
 
 const EN = {
+  'Analisis PAJSK staf': 'Staff PAJSK analysis',
+  'Rekod tidak mencukupi untuk perbandingan.': 'Not enough records to compare.',
+  'Tidak dapat memuatkan analisis. Tutup dan buka semula.': 'Could not load the analysis. Close and reopen this section.',
   // chrome and navigation
   'Utama': 'Home', 'Murid': 'Students', 'Guru': 'Teachers', 'Admin': 'Admin',
   'Mod cerah': 'Light mode', 'Mod gelap': 'Dark mode', 'Pasang': 'Install',

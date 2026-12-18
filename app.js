@@ -1,7 +1,7 @@
 'use strict';
 /* KoSEMKA v2 · one small script, no framework. Screens: Utama, Murid, Guru (unit, laporan), Admin. */
 
-const VER = '2.4.0';
+const VER = '2.4.1';
 const $ = (s, r = document) => r.querySelector(s);
 const view = $('#view');
 const S = { cfg: null, art: {}, awam: null, sess: null, gis: false, install: null, unitTab: 'hadir', adminTab: 'semak', unitCache: {}, hadirLink: null };
@@ -112,7 +112,7 @@ function saveSession(data) {
 function signOut(quiet) {
   S.sess = null; localStorage.removeItem('ko.sess');
   if (window.google && google.accounts && google.accounts.id) google.accounts.id.disableAutoSelect();
-  if (!quiet) { toast('Anda telah log keluar'); location.hash = '#/guru'; }
+  if (!quiet) { toast('Anda telah log keluar'); if (location.hash === '#/guru') route(); else location.hash = '#/guru'; }
   drawChrome();
 }
 
@@ -309,8 +309,6 @@ function dashboard(d) {
       t.tersembunyi ? h('span', { class: 'muted small' }, 'Disembunyikan: kurang 5 rekod')
         : [h('div', { class: 'band', role: 'img', 'aria-label': BAND.map(([l]) => l + ': ' + t.band[l]).join(', ') }, BAND.map(([l, c]) => t.band[l] ? h('i', { style: `flex:${t.band[l]};background:${c}`, title: l + ': ' + t.band[l] }) : null)),
            h('span', { class: 'num small' }, t.purata)]))));
-  const gc = genderCard(d);
-  if (gc) sec.append(gc);
   if ((d.terkini || []).length) sec.append(h('div', { class: 'list', style: 'margin-top:12px' }, d.terkini.map(a => { const x = dmy(a.tarikh); return h('a', { class: 'li', href: '#/unit/' + a.unitId },
     h('div', { class: 'date' }, h('b', {}, x.d), h('span', {}, x.m)), h('div', { class: 'grow' }, h('div', { class: 't' }, a.tajuk), h('div', { class: 's' }, ((UNIT_BY_ID[a.unitId] || {}).nama || a.unitId) + (a.peserta ? ' · ' + a.peserta + ' peserta' : ''))), unitIcon({ id: a.unitId }, 'sm')); })));
   return sec.childNodes.length > 1 ? sec : null;
@@ -323,20 +321,18 @@ function genderCard(d) {
   const card = h('div', { class: 'card dash' },
     h('div', { class: 'dash-h' }, h('span', {}, 'Markah PAJSK ikut jantina'), h('span', { class: 'legend' }, JANTINA.map(([, l, c]) => h('span', {}, h('i', { class: 'dot', style: 'background:' + c }), l)))),
     JANTINA.map(([k, l, c]) => { const g = j[k]; return h('div', { class: 'bandrow wide' },
-      h('b', {}, l, h('small', {}, ' ' + g.n)),
+      h('b', {}, l, h('small', {}, g.tersembunyi ? '' : ' ' + g.n)),
       g.tersembunyi ? h('span', { class: 'muted small' }, 'Disembunyikan: kurang 5 rekod')
-        : [h('div', { class: 'band', role: 'img', 'aria-label': BAND.map(([b]) => b + ': ' + g.band[b]).join(', ') }, BAND.map(([b, bc]) => g.band[b] ? h('i', { style: `flex:${g.band[b]};background:${bc}`, title: b + ': ' + g.band[b] }) : null)),
+        : [g.band ? h('div', { class: 'band', role: 'img', 'aria-label': BAND.map(([b]) => b + ': ' + g.band[b]).join(', ') }, BAND.map(([b, bc]) => g.band[b] ? h('i', { style: `flex:${g.band[b]};background:${bc}`, title: b + ': ' + g.band[b] }) : null)) : h('span', { class: 'muted small' }, '—'),
            h('span', { class: 'num small', style: 'color:' + c }, g.purata)]); }));
   if (!j.L.tersembunyi && !j.P.tersembunyi) {
     const diff = Math.round(10 * Math.abs(j.L.purata - j.P.purata)) / 10;
     const ahead = j.L.purata > j.P.purata ? 'L' : 'P';
-    const aPct = k => Math.round(100 * (j[k].gred.A || 0) / Math.max(1, j[k].n));
     const en = LANG === 'en';
     const line = diff < 0.5
       ? (en ? 'Boys and girls score about the same on average.' : 'Purata lelaki dan perempuan hampir sama.')
       : (en ? `${ahead === 'L' ? 'Boys' : 'Girls'} score ${diff} points higher on average.` : `${ahead === 'L' ? 'Lelaki' : 'Perempuan'} lebih tinggi ${diff} mata secara purata.`);
-    const aLine = en ? ` Grade A: boys ${aPct('L')}%, girls ${aPct('P')}%.` : ` Gred A: lelaki ${aPct('L')}%, perempuan ${aPct('P')}%.`;
-    card.append(h('p', { class: 'muted small', style: 'margin:8px 0 0' }, raw(line + aLine)));
+    card.append(h('p', { class: 'muted small', style: 'margin:8px 0 0' }, raw(line)));
   }
   const rows = (d.pajskJantina || []).filter(r => !r.L.tersembunyi || !r.P.tersembunyi);
   if (rows.length) {
@@ -425,6 +421,25 @@ async function guru() {
   box.append(head, h('div', { class: 'acts', style: 'margin-top:0' },
     h('a', { class: 'act', href: '#/kelas' }, h('span', { class: 'glyph' }, ic('table')), h('b', {}, 'PAJSK kelas'), h('span', {}, 'Senarai ikut kelas')),
     h('a', { class: 'act', href: '#/takwim' }, h('span', { class: 'glyph' }, ic('cal')), h('b', {}, 'Takwim'), h('span', {}, 'Acara & perjumpaan'))));
+  const analysisBody = h('div', { class: 'stack', 'aria-live': 'polite' });
+  const analysis = h('details', { class: 'card', style: 'padding:12px 16px' },
+    h('summary', { style: 'cursor:pointer;font-weight:700' }, 'Analisis PAJSK staf'), analysisBody);
+  let loaded = false, loading = false;
+  const staffSession = S.sess.s;
+  analysis.addEventListener('toggle', async () => {
+    if (!analysis.open || loaded || loading) return;
+    loading = true;
+    analysisBody.replaceChildren(h('p', { class: 'muted small' }, 'Memuatkan…'));
+    try {
+      const data = await api('pajskStaf');
+      if (!analysis.isConnected || S.sess?.s !== staffSession) return;
+      analysisBody.replaceChildren(genderCard(data) || h('p', { class: 'muted small' }, 'Rekod tidak mencukupi untuk perbandingan.'));
+      loaded = true;
+    } catch (e) {
+      if (analysis.isConnected && S.sess?.s === staffSession) analysisBody.replaceChildren(h('p', { class: 'muted small' }, 'Tidak dapat memuatkan analisis. Tutup dan buka semula.'));
+    } finally { loading = false; }
+  });
+  box.append(analysis);
   const tiles = (list) => h('div', { class: 'myunits' }, list.map(u => h('a', { class: 'myunit', href: '#/u/' + u.id }, unitIcon(u, 'sm'),
     h('div', { class: 'grow' }, h('b', {}, shortName(u.nama)), h('span', {}, u.peranan === 'ADMIN' ? u.jenis : u.peranan)))));
   if (p.admin) {
