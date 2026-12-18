@@ -1,7 +1,7 @@
 'use strict';
 /* KoSEMKA v2 · one small script, no framework. Screens: Utama, Murid, Guru (unit, laporan), Admin. */
 
-const VER = '2.2.1';
+const VER = '2.3.0';
 const $ = (s, r = document) => r.querySelector(s);
 const view = $('#view');
 const S = { cfg: null, art: {}, awam: null, sess: null, gis: false, install: null, unitTab: 'hadir', adminTab: 'semak', unitCache: {}, hadirLink: null };
@@ -192,6 +192,49 @@ async function getAwam(fresh) {
 function indexUnits(list) { UNIT_BY_ID = {}; (list || []).forEach(u => { UNIT_BY_ID[u.id] = u; }); }
 
 /* ---------- Utama ---------- */
+// Event photos for the home hero, in app/art/acara. Add an event: put 4 photos there as <file>-1.jpg … -4.jpg and add a line.
+const ACARA = [
+  ['Sambutan Hari Kemerdekaan', '2026-08', 'kemerdekaan'],
+  ['Pesta Tanglung', '2026-09', 'zhongqiu'],
+  ['Karnival Kokurikulum & Hari Kantin', '2026-10', 'karnival'],
+  ['Karnival Stemosaurus', '2026-07', 'stemosaurus']
+];
+function eventSlides() {
+  const all = ACARA.flatMap(([nama, bulan, fail]) => [1, 2, 3, 4].map(i => ({ nama, bulan, src: `art/acara/${fail}-${i}.jpg` })));
+  for (let i = all.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [all[i], all[j]] = [all[j], all[i]]; }
+  return all;
+}
+// Shows one random event photo behind the hero and moves to the next every few seconds, or when tapped.
+function heroPhotos(hero) {
+  const slides = eventSlides();
+  let at = 0, timer = 0;
+  const layers = [h('div', { class: 'ph on', role: 'img' }), h('div', { class: 'ph', role: 'img' })];
+  const cap = h('div', { class: 'evcap' });
+  const paint = (el, sl) => {
+    el.style.backgroundImage = `url("${sl.src}")`;
+    el.setAttribute('aria-label', t(sl.nama));
+    const [y, m] = sl.bulan.split('-');
+    cap.replaceChildren(raw(t(sl.nama)), h('span', {}, raw(BULAN[Number(m) - 1] + ' ' + y)));
+  };
+  const next = () => {
+    if (!hero.isConnected) { clearInterval(timer); return; }
+    at = (at + 1) % slides.length;
+    const sl = slides[at], img = new Image();
+    img.onload = () => {
+      const [front, back] = layers[0].classList.contains('on') ? layers : [layers[1], layers[0]];
+      paint(back, sl); back.classList.add('on'); front.classList.remove('on');
+    };
+    img.src = sl.src;
+  };
+  paint(layers[0], slides[0]);
+  hero.classList.remove('noart'); hero.classList.add('evhero');
+  hero.prepend(...layers);
+  hero.append(cap);
+  hero.addEventListener('click', () => { clearInterval(timer); next(); start(); });
+  const start = () => { if (!matchMedia('(prefers-reduced-motion: reduce)').matches) timer = setInterval(() => { if (!document.hidden) next(); }, 6000); };
+  start();
+}
+
 const JENIS = [['sukan', 'Sukan'], ['kelab', 'Kelab'], ['beruniform', 'Beruniform'], ['rumah', 'Rumah']];
 async function home() {
   view.append(h('div', { class: 'muted small' }, 'Memuatkan…'));
@@ -206,6 +249,7 @@ async function home() {
     h('div', { class: 'gradebar', role: 'img', 'aria-label': `Gred PAJSK: A ${d.gred.A}, B ${d.gred.B}, C ${d.gred.C}` },
       ['A', 'B', 'C', 'D', 'E'].filter(g => d.gred[g]).map((g, i) => h('i', { style: `width:${100 * d.gred[g] / total}%;background:${['#e3a82f', '#f3d58d', '#fff3', '#fff2', '#fff1'][i]}` }))),
     h('div', { class: 'gradelab' }, ['A', 'B', 'C'].filter(g => d.gred[g]).map(g => h('span', {}, 'Gred ' + g + ' · ' + d.gred[g]))));
+  if (ACARA.length) heroPhotos(hero);
   const act = (href, key, label, sub, icon) => h('a', { class: 'act' + (S.art[key] ? ' has-art' : ''), href, style: S.art[key] ? `background-image:url("${S.art[key]}")` : '' },
     h('span', { class: 'glyph' }, ic(icon)), h('b', {}, label), h('span', {}, sub));
   const acts = h('div', { class: 'acts' },

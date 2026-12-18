@@ -1,5 +1,5 @@
 // KoSEMKA service worker: the app opens instantly and works offline; data always comes fresh from the API.
-const V = 'kosemka-2.2.1';
+const V = 'kosemka-2.3.0';
 const SHELL = ['./', 'index.html', 'app.css', 'i18n.js', 'app.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-180.png'];
 
 self.addEventListener('install', e => {
