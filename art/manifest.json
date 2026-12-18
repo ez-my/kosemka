@@ -1,0 +1,4 @@
+{
+  "note": "List art files that exist so the app only asks for them. Keys: hero, murid, guru, admin, kosong, and unit ids (S01, K01, B01, H01...).",
+  "files": {}
+}
