@@ -229,7 +229,14 @@ textarea.input { min-height: 96px; resize: vertical; }
 .sticky-save .btn { box-shadow: 0 6px 16px rgba(19, 41, 92, .22); }
 
 /* Report form */
-.photos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.photos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.rep-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.rep-fields .input { width:100%; min-width:0; }
+.rep-roster { max-height:12rem; overflow:auto; }
+.rep-option { display:flex; align-items:center; gap:8px; min-height:40px; padding:4px; overflow-wrap:anywhere; }
+.rep-picked { display:flex; flex-wrap:wrap; gap:6px; }
+.rep-picked .chip { max-width:100%; white-space:normal; overflow-wrap:anywhere; }
+@media(max-width:390px){.rep-fields{grid-template-columns:1fr;}}
 .photo { position: relative; aspect-ratio: 1; border-radius: var(--r-m); background: var(--sunk) center/cover no-repeat; border: 1px dashed var(--dash); display: grid; place-items: center; color: var(--ink3); cursor: pointer; overflow: hidden; }
 .photo > svg { width: 26px; height: 26px; }
 .photo.filled { border-style: solid; border-color: var(--line); }
@@ -395,7 +402,7 @@ textarea.input.short { min-height: 64px; }
 .opr section h2 { font-size: 13px; color: #13295c; margin-bottom: 2px; }
 .opr section p { margin: 0; font-size: 14px; white-space: pre-wrap; }
 .opr .pics { display: grid; gap: 8px; grid-template-columns: repeat(3, 1fr); }
-.opr .pics.n1 { grid-template-columns: 1fr; } .opr .pics.n2 { grid-template-columns: 1fr 1fr; }
+.opr .pics.n1 { grid-template-columns: 1fr; } .opr .pics.n2, .opr .pics.n4 { grid-template-columns: 1fr 1fr; }
 .opr .pics img { width: 100%; aspect-ratio: 4/3; object-fit: cover; border-radius: 8px; }
 .opr .pics.n1 img { aspect-ratio: 16/9; }
 .opr footer { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding-top: 12px; border-top: 1px solid rgba(21, 26, 43, .12); }

@@ -1,7 +1,7 @@
 'use strict';
 /* KoSEMKA v2 · one small script, no framework. Screens: Utama, Murid, Guru (unit, laporan), Admin. */
 
-const VER = '2.4.2';
+const VER = '2.5.0';
 const $ = (s, r = document) => r.querySelector(s);
 const view = $('#view');
 const S = { cfg: null, art: {}, awam: null, sess: null, gis: false, install: null, unitTab: 'hadir', adminTab: 'semak', unitCache: {}, hadirLink: null };
@@ -159,7 +159,7 @@ async function doInstall() {
 }
 
 /* ---------- router ---------- */
-const ROUTES = { '': home, murid: murid, guru: guru, u: unitPage, lapor: lapor, admin: admin, unit: unitAwam, takwim: takwim, kelas: kelas, opr: opr };
+const ROUTES = { '': home, murid: murid, guru: guru, u: unitPage, lapor: lapor, admin: admin, unit: unitAwam, takwim: takwim, kelas: kelas, opr: opr, wakil: wakilForm };
 async function route() {
   const parts = location.hash.replace(/^#\/?/, '').split('/');
   const fn = ROUTES[parts[0]] || home;
@@ -406,6 +406,10 @@ function studentCard(m, again) {
     })),
     m.aktiviti.length ? h('div', { class: 'list' }, m.aktiviti.map(a => { const x = dmy(a.tarikh); return h('div', { class: 'li' },
       h('div', { class: 'date' }, h('b', {}, x.d), h('span', {}, x.m)), h('div', { class: 'grow' }, h('div', { class: 't' }, a.tajuk), h('div', { class: 's' }, (UNIT_BY_ID[a.unitId] || {}).nama || a.unitId))); })) : null,
+    (m.wakil || []).length ? h('section', { class: 'stack' }, h('div', { class: 'sec-h' }, h('h2', {}, 'Wakil sekolah, daerah & negeri')),
+      h('div', { class: 'list' }, m.wakil.map(a => h('div', { class: 'li' }, h('div', { class: 'grow', style: 'min-width:0;overflow-wrap:anywhere' },
+        h('b', {}, raw(a.tajuk)), h('div', { class: 'muted small' }, raw(repMeta(a))),
+        a.pencapaian ? h('div', { class: 'small' }, 'Pencapaian: ', raw(a.pencapaian)) : null))))) : null,
     h('button', { class: 'btn block', onclick: again }, 'Semak murid lain'));
 }
 
@@ -421,6 +425,9 @@ async function guru() {
   box.append(head, h('div', { class: 'acts', style: 'margin-top:0' },
     h('a', { class: 'act', href: '#/kelas' }, h('span', { class: 'glyph' }, ic('table')), h('b', {}, 'PAJSK kelas'), h('span', {}, 'Senarai ikut kelas')),
     h('a', { class: 'act', href: '#/takwim' }, h('span', { class: 'glyph' }, ic('cal')), h('b', {}, 'Takwim'), h('span', {}, 'Acara & perjumpaan'))));
+  box.append(h('a', { class: 'card row', href: '#/wakil', style: 'text-decoration:none' },
+    h('span', { class: 'uicon sm t-kelab' }, ic('plus')),
+    h('div', { class: 'grow' }, h('b', {}, 'Wakil & pencapaian'), h('div', { class: 'muted small' }, 'Rekod murid mewakili sekolah, daerah atau negeri'))));
   const analysisBody = h('div', { class: 'stack', 'aria-live': 'polite' });
   const analysis = h('details', { class: 'card', style: 'padding:12px 16px' },
     h('summary', { style: 'cursor:pointer;font-weight:700' }, 'Analisis PAJSK staf'), analysisBody);
@@ -586,11 +593,12 @@ async function lapor(id, rid) {
   const hadirPill = h('div', { class: 'linkpill', hidden: !tarikhHadir },
     ic('check'), h('span', { class: 'grow' }, 'Kehadiran ' + (link ? link.n + '/' + link.jumlah + ' · ' : '') + (tarikhHadir ? fmtDate(tarikhHadir) : '') + ' dilampirkan'),
     h('button', { type: 'button', class: 'x', 'aria-label': 'Buang pautan kehadiran', onclick: () => { tarikhHadir = ''; hadirPill.hidden = true; S.hadirLink = null; } }, ic('x')));
-  const photos = h('div', { class: 'photos' });
-  const drawPhotos = () => photos.replaceChildren(...[0, 1, 2].map(i => pics[i]
+  const photos = h('div', { class: 'photos', 'aria-label': 'Gambar perjumpaan (maksimum 4)' });
+  let photoLoading = false;
+  const drawPhotos = () => photos.replaceChildren(...[0, 1, 2, 3].map(i => pics[i]
     ? h('div', { class: 'photo filled', style: `background-image:url("${pics[i]}")` }, h('button', { type: 'button', class: 'x', 'aria-label': 'Buang gambar', onclick: () => { pics.splice(i, 1); drawPhotos(); } }, ic('x')))
     : i === pics.length ? h('label', { class: 'photo' }, ic('camera'), h('span', { class: 'sr' }, 'Tambah gambar'),
-        h('input', { type: 'file', accept: 'image/*', onchange: async e => { const file = e.target.files[0]; if (!file) return; try { pics.push(await compress(file)); drawPhotos(); } catch (err) { toast('Gambar tidak dapat dibaca', true); } } }))
+        h('input', { type: 'file', accept: 'image/*', onchange: async e => { const file = e.target.files[0]; if (!file || photoLoading || pics.length >= 4) return; photoLoading = true; try { pics.push(await compress(file)); } catch (err) { toast('Gambar tidak dapat dibaca', true); } finally { photoLoading = false; drawPhotos(); } } }))
       : h('div', { class: 'photo', style: 'opacity:.4' })));
   drawPhotos();
   const aiBtn = h('button', { type: 'button', class: 'btn sm ghost ai' }, ic('spark'), 'Kemaskan dengan AI');
@@ -609,6 +617,7 @@ async function lapor(id, rid) {
   const send = h('button', { class: 'btn primary block', type: 'submit' }, ic('send'), old ? 'Hantar semula' : 'Hantar laporan');
   const form = h('form', { class: 'stack', onsubmit: async e => {
     e.preventDefault();
+    if (photoLoading) return toast('Tunggu gambar siap diproses', true);
     busy(send, true, pics.length ? 'Memuat naik gambar' : 'Menghantar');
     try {
       const r = await api('hantar', { id: rid || '', unitId: id, tajuk: f.tajuk.value, tarikh: f.tarikh.value, peserta: f.peserta.value, catatan: f.catatan.value,
@@ -621,7 +630,7 @@ async function lapor(id, rid) {
     h('div', { class: 'uhead' }, h('a', { class: 'iconbtn', href: '#/u/' + id, 'aria-label': 'Kembali' }, ic('back')), unitIcon(u, 'sm'),
       h('div', { class: 'grow' }, h('h1', { style: 'font-size:19px' }, old ? 'Baiki laporan' : 'Laporan aktiviti'), h('div', { class: 'muted small' }, u.nama))),
     old && old.sebab ? h('div', { class: 'note-box' }, 'Catatan admin: ' + old.sebab) : null,
-    photos,
+    h('div', {}, h('div', { class: 'muted small' }, 'Gambar perjumpaan (maksimum 4)'), photos),
     old && old.gambar ? h('div', { class: 'muted small' }, old.gambar + ' gambar lama dikekalkan jika tiada gambar baharu') : null,
     h('label', { class: 'field' }, h('span', {}, 'Tajuk'), f.tajuk),
     h('div', { class: 'row' }, h('label', { class: 'field grow' }, h('span', {}, 'Tarikh'), f.tarikh), h('label', { class: 'field', style: 'width:112px' }, h('span', {}, 'Peserta'), f.peserta)),
@@ -633,6 +642,103 @@ async function lapor(id, rid) {
   view.append(form);
   if (S.cfg.ai === undefined) api('config').then(c => { S.cfg.ai = c.ai; aiBtn.hidden = !c.ai; }).catch(() => {});
   else aiBtn.hidden = !S.cfg.ai;
+}
+
+const REP_LEVELS = ['Sekolah', 'Daerah', 'Negeri'];
+function repMeta(r) { return t(r.peringkat) + ' · ' + fmtDate(r.tarikh); }
+async function wakilForm() {
+  if (!S.sess) return signInView();
+  const session = S.sess.s;
+  const host = h('section', { class: 'stack' });
+  view.append(host);
+  const info = await getAwam();
+  if (!host.isConnected || S.sess?.s !== session) return;
+  const group = h('select', { class: 'input', 'aria-label': 'Kelas' },
+    h('option', { value: '' }, 'Pilih kelas'), (info.kelas || []).map(r => h('option', { value: r.kod }, raw(r.kod + ' · ' + r.nama))));
+  const search = h('input', { class: 'input', type: 'search', placeholder: 'Cari dalam kelas', 'aria-label': 'Cari dalam kelas' });
+  const picked = new Map(), pupils = h('div', { class: 'rep-roster' }), chosen = h('div', { class: 'rep-picked' });
+  const counter = h('div', { class: 'muted small', 'aria-live': 'polite' });
+  let rows = [], request = 0, ready = false;
+  const render = () => {
+    const q = search.value.trim().toLowerCase();
+    pupils.replaceChildren(...rows.filter(r => String(r.nama).toLowerCase().includes(q)).map(r =>
+      h('label', { class: 'rep-option' }, h('input', { type: 'checkbox', checked: picked.has(r.id), onchange: e => {
+        if (e.target.checked && picked.size >= 50) { e.target.checked = false; return toast('Sila pilih 1 hingga 50 murid', true); }
+        if (e.target.checked) picked.set(r.id, { nama: r.nama, kelas: group.value }); else picked.delete(r.id);
+        drawSelected();
+      } }), raw(r.nama))));
+    if (!pupils.childElementCount && ready) pupils.append(h('p', { class: 'muted small' }, 'Tiada murid sepadan'));
+  };
+  const drawSelected = () => {
+    counter.replaceChildren(h('b', {}, raw(picked.size)), ' murid dipilih');
+    chosen.replaceChildren(...[...picked].map(([id, r]) => h('button', { class: 'chip', type: 'button',
+      'aria-label': t('Buang murid') + ': ' + r.nama, onclick: () => { picked.delete(id); render(); drawSelected(); } },
+      raw(r.nama + ' · ' + r.kelas + ' ×'))));
+  };
+  group.onchange = async () => {
+    const n = ++request; ready = false; rows = []; search.value = ''; pupils.replaceChildren();
+    if (!group.value) return;
+    pupils.append(h('p', { class: 'muted small' }, 'Memuatkan…'));
+    try { const next = await api('wakilMurid', { kelasKod: group.value }); if (n !== request) return; rows = next; ready = true; render(); }
+    catch (e) { if (n === request) pupils.replaceChildren(h('p', { class: 'muted small' }, e.message)); }
+  };
+  search.oninput = render;
+  const tajuk = h('input', { class: 'input', required: true, maxlength: '120' });
+  const tarikh = h('input', { class: 'input', type: 'date', required: true, value: todayISO() });
+  const level = h('select', { class: 'input', required: true }, h('option', { value: '' }, 'Sila pilih peringkat'),
+    REP_LEVELS.map(l => h('option', { value: l }, l)));
+  const achievement = h('input', { class: 'input', maxlength: '140', placeholder: 'Contoh: Johan, Naib Johan atau Pingat Gangsa' });
+  const send = h('button', { class: 'btn primary block', type: 'submit' }, ic('send'), 'Hantar untuk pengesahan');
+  const status = h('div', { role: 'status', class: 'muted small' });
+  const history = h('section', { class: 'stack' });
+  const readHistory = async () => {
+    try {
+      const list = await api('wakilSaya');
+      if (!host.isConnected || S.sess?.s !== session) return;
+      history.replaceChildren(h('h2', {}, 'Rekod penghantaran saya'),
+        list.length ? h('div', { class: 'list' }, list.map(r => h('div', { class: 'li' },
+          h('div', { class: 'grow', style: 'min-width:0;overflow-wrap:anywhere' }, h('b', {}, raw(r.tajuk)), h('div', { class: 'muted small' }, raw(repMeta(r))),
+            r.sebab ? h('div', { class: 'small' }, raw(r.sebab)) : null),
+          h('span', { class: 'pill ' + (r.status === 'LULUS' ? 'ok' : 'warn') }, r.status === 'LULUS' ? 'Disahkan' : r.status === 'PEMBETULAN' ? 'Pembetulan' : 'Menunggu pengesahan'))))
+          : h('p', { class: 'muted small' }, 'Belum ada penghantaran'));
+    } catch (e) { if (host.isConnected) history.replaceChildren(h('p', { class: 'muted small' }, e.message)); }
+  };
+  const field = (label, control) => h('label', { class: 'field' }, h('span', {}, label), control);
+  const form = h('form', { class: 'card stack', onsubmit: async e => {
+    e.preventDefault();
+    if (!picked.size) { status.textContent = t('Sila pilih 1 hingga 50 murid'); group.focus(); return; }
+    busy(send, true, 'Menghantar'); status.replaceChildren();
+    try {
+      await api('wakilHantar', { tajuk: tajuk.value, tarikh: tarikh.value, peringkat: level.value, pencapaian: achievement.value, murid: [...picked.keys()] });
+      form.reset(); picked.clear(); rows = []; ready = false; ++request; render(); drawSelected();
+      status.textContent = t('Dihantar untuk semakan admin'); readHistory();
+    } catch (e) { status.textContent = t(e.message); }
+    finally { busy(send, false); }
+  } },
+    field('Nama aktiviti atau pertandingan', tajuk), h('div', { class: 'rep-fields' }, field('Tarikh', tarikh), field('Peringkat', level)),
+    h('div', { class: 'stack' }, field('Kelas', group), search, pupils, counter, chosen),
+    field('Pencapaian (jika ada)', achievement),
+    h('p', { class: 'muted small', style: 'margin:0' }, 'Jika pencapaian berbeza, hantar rekod berasingan. Rekod hanya masuk profil selepas disahkan admin.'),
+    status, send);
+  host.append(h('a', { class: 'link', href: '#/guru' }, '← Ruang guru'), h('h1', {}, 'Wakil & pencapaian'), form, history);
+  drawSelected(); await readHistory();
+}
+function representationCard(r, reload) {
+  const reason = h('input', { class: 'input', placeholder: 'Sebab pembetulan', maxlength: '200', hidden: true, 'aria-label': 'Sebab pembetulan' });
+  const approve = h('button', { class: 'btn primary sm', type: 'button' }, 'Lulus');
+  const change = h('button', { class: 'btn sm', type: 'button' }, 'Pembetulan');
+  const decide = async decision => {
+    if (decision === 'pembetulan' && (reason.hidden || !reason.value.trim())) { reason.hidden = false; reason.focus(); return; }
+    approve.disabled = change.disabled = true;
+    try { await api('wakilPutus', { id: r.id, keputusan: decision, sebab: reason.value }); toast(decision === 'lulus' ? 'Diluluskan' : 'Dipulangkan kepada guru'); await reload(); }
+    catch (e) { toast(e.message, true); approve.disabled = change.disabled = false; }
+  };
+  approve.onclick = () => decide('lulus'); change.onclick = () => decide('pembetulan');
+  return h('article', { class: 'card stack', style: 'min-width:0;overflow-wrap:anywhere' },
+    h('div', {}, h('b', {}, raw(r.tajuk)), h('div', { class: 'muted small' }, raw(repMeta(r) + ' · ' + r.guru))),
+    h('div', { class: 'muted small' }, r.murid.map(m => h('div', {}, raw(m.nama + (m.kelas ? ' · ' + m.kelas : ''))))),
+    r.pencapaian ? h('div', { class: 'small' }, 'Pencapaian: ', raw(r.pencapaian)) : null,
+    reason, h('div', { class: 'row' }, approve, change));
 }
 
 /* ---------- Admin ---------- */
@@ -651,10 +757,12 @@ async function admin() {
   draw();
 }
 async function adminReview(body) {
-  const list = await api('semakan');
-  S.pending = list.length; drawChrome();
-  if (!list.length) { body.replaceChildren(emptyBox('Tiada laporan menunggu. Semua sudah disemak.')); return; }
-  body.replaceChildren(h('div', { class: 'stack' }, list.map(a => reviewCard(a, body))));
+  const [list, reps] = await Promise.all([api('semakan'), api('wakilSemak')]);
+  S.pending = list.length + reps.length; drawChrome();
+  if (!list.length && !reps.length) { body.replaceChildren(emptyBox('Tiada laporan menunggu. Semua sudah disemak.')); return; }
+  body.replaceChildren(h('div', { class: 'stack' },
+    reps.length ? h('h2', {}, 'Rekod wakil untuk disahkan') : null,
+    reps.map(r => representationCard(r, () => adminReview(body))), list.map(a => reviewCard(a, body))));
 }
 function reviewCard(a, body) {
   const thumbs = h('div', { class: 'thumbs' });
