@@ -230,6 +230,17 @@ textarea.input { min-height: 96px; resize: vertical; }
 
 /* Report form */
 .photos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.rep-record,.rep-group { min-width:0; overflow-wrap:anywhere; }
+.rep-group { margin:0; border:1px solid var(--line); padding:12px; border-radius:8px; }
+.rep-group legend { font-weight:700; padding:0 5px; }
+.rep-teacher-row { display:grid; grid-template-columns:minmax(0,1fr); gap:6px; align-items:center; }
+.rep-teacher-row:has(button) { grid-template-columns:minmax(0,1fr) auto; }
+.rep-teacher-row select { min-width:0; width:100%; text-overflow:ellipsis; }
+.rep-actions,.uhead:has(.rep-actions) { flex-wrap:wrap; }
+.rep-summary { white-space:pre-wrap; margin:0; }
+.rep-photo { display:grid; grid-template-columns:1fr; width:min(108px,100%); }
+.rep-photo img { width:100%; aspect-ratio:1; object-fit:cover; border-radius:6px; }
+.thumbs:has(.rep-photo) { display:flex; flex-wrap:wrap; gap:8px; }
 .rep-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
 .rep-fields .input { width:100%; min-width:0; }
 .rep-roster { max-height:12rem; overflow:auto; }
