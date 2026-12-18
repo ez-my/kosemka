@@ -1,7 +1,7 @@
 'use strict';
 /* KoSEMKA v2 · one small script, no framework. Screens: Utama, Murid, Guru (unit, laporan), Admin. */
 
-const VER = '2.1.0';
+const VER = '2.2.0';
 const $ = (s, r = document) => r.querySelector(s);
 const view = $('#view');
 const S = { cfg: null, art: {}, awam: null, sess: null, gis: false, install: null, unitTab: 'hadir', adminTab: 'semak', unitCache: {}, hadirLink: null };
@@ -19,11 +19,14 @@ function h(tag, props, ...kids) {
     if (k === 'class') el.className = v;
     else if (k === 'style') el.style.cssText = v;
     else if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
-    else el.setAttribute(k, v === true ? '' : v);
+    else el.setAttribute(k, v === true ? '' : TR_ATTR[k] ? t(v) : v);
   }
-  for (const c of kids.flat(Infinity)) if (c != null && c !== false) el.append(c.nodeType ? c : document.createTextNode(String(c)));
+  for (const c of kids.flat(Infinity)) if (c != null && c !== false) el.append(c.nodeType ? c : document.createTextNode(typeof c === 'string' ? t(c) : String(c)));
   return el;
 }
+const TR_ATTR = { placeholder: 1, 'aria-label': 1, title: 1, alt: 1 };
+// What people typed (report text, page notes, AI answers) is shown as written, never translated.
+function raw(s) { return document.createTextNode(s == null ? '' : String(s)); }
 const ICONS = {
   home: '<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/>',
   murid: '<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="11" r="2"/><path d="M6 16c.6-1.3 1.7-2 3-2s2.4.7 3 2"/><path d="M14.5 10h4M14.5 14h3"/>',
@@ -58,11 +61,11 @@ function ic(name) {
 }
 let toastT;
 function toast(msg, bad) {
-  const t = $('#toast');
-  t.textContent = msg; t.className = 'toast on' + (bad ? ' bad' : '');
-  clearTimeout(toastT); toastT = setTimeout(() => { t.className = 'toast' + (bad ? ' bad' : ''); }, 3200);
+  const el = $('#toast');
+  el.textContent = t(msg); el.className = 'toast on' + (bad ? ' bad' : '');
+  clearTimeout(toastT); toastT = setTimeout(() => { el.className = 'toast' + (bad ? ' bad' : ''); }, 3200);
 }
-const BULAN = ['Jan', 'Feb', 'Mac', 'Apr', 'Mei', 'Jun', 'Jul', 'Ogo', 'Sep', 'Okt', 'Nov', 'Dis'];
+let BULAN = MONTHS[LANG].short;
 function dmy(iso) { const [y, m, d] = String(iso).split('-'); return { d: +d, m: BULAN[+m - 1] || '', y }; }
 function fmtDate(iso) { const x = dmy(iso); return x.d + ' ' + x.m + ' ' + x.y; }
 function todayISO() { const d = new Date(Date.now() + 8 * 3600e3); return d.toISOString().slice(0, 10); }
@@ -71,7 +74,7 @@ function shortName(n) { return String(n).replace(/\s*\(.*?\)/, '').replace(/^(Ke
 function initials(n) { const w = shortName(n).split(/[\s&]+/).filter(Boolean); return (w.length > 1 ? w[0][0] + w[1][0] : w[0].slice(0, 2)).toUpperCase(); }
 function busy(btn, on, label) {
   if (!btn) return;
-  if (on) { btn.dataset.label = btn.innerHTML; btn.disabled = true; btn.replaceChildren(h('span', { class: 'spin' }), label || 'Sebentar'); }
+  if (on) { btn.dataset.label = btn.innerHTML; btn.disabled = true; btn.replaceChildren(h('span', { class: 'spin' }), t(label || 'Sebentar')); }
   else { btn.disabled = false; if (btn.dataset.label) btn.innerHTML = btn.dataset.label; }
 }
 function unitIcon(u, size) {
@@ -119,6 +122,15 @@ function applyTheme() {
   document.documentElement.dataset.theme = isDark() ? 'dark' : 'light';
   const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = isDark() ? '#0f1320' : '#13295c';
 }
+function setLang(l) {
+  LANG = l === 'en' ? 'en' : 'ms';
+  localStorage.setItem('ko.bahasa', LANG);
+  document.documentElement.lang = LANG;
+  BULAN = MONTHS[LANG].short; HARI = MONTHS[LANG].days; BULAN_PENUH = MONTHS[LANG].long;
+  $('.brand').setAttribute('aria-label', t('KoSEMKA, laman utama'));
+  $('#tabs').setAttribute('aria-label', t('Menu utama'));
+}
+function toggleLang() { setLang(LANG === 'en' ? 'ms' : 'en'); route(); }
 function toggleTheme() { localStorage.setItem('ko.tema', isDark() ? 'cerah' : 'gelap'); applyTheme(); drawChrome(); }
 
 /* ---------- chrome: top actions and tabs ---------- */
@@ -134,7 +146,8 @@ function drawChrome() {
     return a;
   }));
   const acts = $('#topActions');
-  acts.replaceChildren(h('button', { class: 'iconbtn', 'aria-label': isDark() ? 'Mod cerah' : 'Mod gelap', title: isDark() ? 'Mod cerah' : 'Mod gelap', onclick: toggleTheme }, ic(isDark() ? 'sun' : 'moon')));
+  acts.replaceChildren(h('button', { class: 'iconbtn lang', 'aria-label': LANG === 'en' ? 'Bahasa Melayu' : 'English', title: LANG === 'en' ? 'Bahasa Melayu' : 'English', lang: LANG === 'en' ? 'ms' : 'en', onclick: toggleLang }, raw(LANG === 'en' ? 'BM' : 'EN')),
+    h('button', { class: 'iconbtn', 'aria-label': isDark() ? 'Mod cerah' : 'Mod gelap', title: isDark() ? 'Mod cerah' : 'Mod gelap', onclick: toggleTheme }, ic(isDark() ? 'sun' : 'moon')));
   if (S.install) acts.append(h('button', { class: 'btn sm', onclick: doInstall }, ic('install'), 'Pasang'));
   if (p) acts.append(h('a', { href: '#/guru', 'aria-label': p.nama, title: p.nama, style: 'text-decoration:none' }, p.gambar ? h('img', { class: 'avatar', src: p.gambar, alt: '', referrerpolicy: 'no-referrer' }) : h('span', { class: 'avatar initials' }, initials(p.nama))));
 }
@@ -189,7 +202,7 @@ async function home() {
     h('div', { class: 'k' },
       h('div', {}, h('b', {}, d.murid), h('span', {}, 'murid')),
       h('div', {}, h('b', {}, d.unit), h('span', {}, 'unit')),
-      h('div', {}, h('b', {}, d.aktiviti), h('span', {}, 'aktiviti'))),
+      h('div', {}, h('b', {}, d.aktiviti), h('span', {}, LANG === 'en' && d.aktiviti === 1 ? raw('activity') : 'aktiviti'))),
     h('div', { class: 'gradebar', role: 'img', 'aria-label': `Gred PAJSK: A ${d.gred.A}, B ${d.gred.B}, C ${d.gred.C}` },
       ['A', 'B', 'C', 'D', 'E'].filter(g => d.gred[g]).map((g, i) => h('i', { style: `width:${100 * d.gred[g] / total}%;background:${['#e3a82f', '#f3d58d', '#fff3', '#fff2', '#fff1'][i]}` }))),
     h('div', { class: 'gradelab' }, ['A', 'B', 'C'].filter(g => d.gred[g]).map(g => h('span', {}, 'Gred ' + g + ' · ' + d.gred[g]))));
@@ -336,7 +349,7 @@ async function guru() {
   api('saya').then(me => {
     saveSession({ s: S.sess.s, profil: Object.assign({}, me, { gambar: p.gambar }) });
     S.pending = p.admin ? me.menunggu : 0; drawChrome();
-    const pill = $('#pendPill'); if (pill && me.menunggu) { pill.hidden = false; pill.textContent = me.menunggu + ' menunggu'; }
+    const pill = $('#pendPill'); if (pill && me.menunggu) { pill.hidden = false; pill.textContent = t(me.menunggu + ' menunggu'); }
   }).catch(() => {});
 }
 function signInView() {
@@ -354,7 +367,7 @@ function signInView() {
     if (!c.clientId) { holder.replaceChildren(h('div', { class: 'note-box' }, 'Log masuk Google belum disediakan oleh admin.')); return; }
     loadGis(() => {
       google.accounts.id.initialize({ client_id: c.clientId, callback: r => finishLogin(r.credential), auto_select: false, itp_support: true, use_fedcm_for_prompt: true });
-      google.accounts.id.renderButton(holder, { theme: 'filled_blue', size: 'large', shape: 'pill', text: 'signin_with', locale: 'ms', width: 260 });
+      google.accounts.id.renderButton(holder, { theme: 'filled_blue', size: 'large', shape: 'pill', text: 'signin_with', locale: LANG === 'en' ? 'en' : 'ms', width: 260 });
     });
   }).catch(e => holder.replaceChildren(h('div', { class: 'note-box' }, e.message)));
 }
@@ -459,9 +472,9 @@ async function lapor(id, rid) {
     tarikh: h('input', { class: 'input', type: 'date', value: v('tarikh', link ? link.tarikh : todayISO()), max: todayISO(), required: true }),
     peserta: h('input', { class: 'input', type: 'number', inputmode: 'numeric', min: '0', max: '500', placeholder: '0', value: v('peserta', link ? String(link.n) : '') }),
     tempat: h('input', { class: 'input', maxlength: '100', placeholder: 'Contoh: Dewan sekolah', value: v('tempat') }),
-    objektif: h('textarea', { class: 'input short', maxlength: '600', placeholder: 'Tujuan aktiviti' }, v('objektif')),
-    catatan: h('textarea', { class: 'input', maxlength: '1200', placeholder: 'Apa yang berlaku? Tulis ringkas, AI boleh kemaskan.' }, v('catatan')),
-    hasil: h('textarea', { class: 'input short', maxlength: '600', placeholder: 'Apa yang dicapai' }, v('hasil')),
+    objektif: h('textarea', { class: 'input short', maxlength: '600', placeholder: 'Tujuan aktiviti' }, raw(v('objektif'))),
+    catatan: h('textarea', { class: 'input', maxlength: '1200', placeholder: 'Apa yang berlaku? Tulis ringkas, AI boleh kemaskan.' }, raw(v('catatan'))),
+    hasil: h('textarea', { class: 'input short', maxlength: '600', placeholder: 'Apa yang dicapai' }, raw(v('hasil'))),
     awam: h('input', { type: 'checkbox', checked: old && old.awam === 'YA' })
   };
   const more = h('details', { class: 'more', open: !!(old && (old.tempat || old.objektif || old.hasil)) }, h('summary', {}, 'Butiran OPR', h('span', {}, 'tempat, objektif, hasil')),
@@ -554,11 +567,11 @@ function reviewCard(a, body) {
   return h('div', { class: 'card review' },
     h('div', { class: 'meta' }, unitIcon({ id: a.unitId, nama: a.unit }, 'sm'), h('div', { class: 'grow', style: 'flex:1;min-width:0' }, h('b', {}, a.tajuk), h('div', { class: 'muted small' }, a.unit + ' · ' + fmtDate(a.tarikh)))),
     h('div', { class: 'muted small' }, [a.guru, a.peserta ? a.peserta + ' peserta' : '', a.tempat, a.awam === 'YA' ? 'awam' : 'dalaman'].filter(Boolean).join(' · ')),
-    a.objektif ? h('div', { class: 'note' }, h('b', {}, 'Objektif: '), a.objektif) : null,
-    a.catatan ? h('div', { class: 'note' }, a.catatan) : null,
-    a.hasil ? h('div', { class: 'note' }, h('b', {}, 'Hasil: '), a.hasil) : null,
+    a.objektif ? h('div', { class: 'note' }, h('b', {}, 'Objektif: '), raw(a.objektif)) : null,
+    a.catatan ? h('div', { class: 'note' }, raw(a.catatan)) : null,
+    a.hasil ? h('div', { class: 'note' }, h('b', {}, 'Hasil: '), raw(a.hasil)) : null,
     h('a', { class: 'link', href: '#/opr/' + a.id }, 'Pratonton OPR' + (a.tarikhHadir ? ' + lampiran kehadiran' : '')),
-    a.gambar ? h('button', { class: 'link', onclick: async e => { const b = e.currentTarget; b.textContent = 'Memuatkan…'; try { const ps = await api('gambar', { id: a.id }); thumbs.replaceChildren(...ps.map(src => h('img', { src, alt: '' }))); b.remove(); } catch (err) { b.textContent = 'Cuba lagi'; toast(err.message, true); } } }, 'Lihat ' + a.gambar + ' gambar') : null,
+    a.gambar ? h('button', { class: 'link', onclick: async e => { const b = e.currentTarget; b.textContent = t('Memuatkan…'); try { const ps = await api('gambar', { id: a.id }); thumbs.replaceChildren(...ps.map(src => h('img', { src, alt: '' }))); b.remove(); } catch (err) { b.textContent = t('Cuba lagi'); toast(err.message, true); } } }, 'Lihat ' + a.gambar + ' gambar') : null,
     thumbs, reason, h('div', { class: 'row' }, ok, back));
 }
 async function adminUnits(body) {
@@ -597,7 +610,7 @@ function adminAsk(body) {
     if (text) q.value = text;
     if (!q.value.trim()) return;
     busy(btn, true, '');
-    try { const r = await api('tanya', { soalan: q.value }); ans.replaceChildren(h('div', { class: 'card' }, h('div', { class: 'ai small', style: 'margin-bottom:6px' }, ic('spark'), 'Jawapan AI'), h('div', { class: 'answer' }, r.jawapan))); }
+    try { const r = await api('tanya', { soalan: q.value, bahasa: LANG }); ans.replaceChildren(h('div', { class: 'card' }, h('div', { class: 'ai small', style: 'margin-bottom:6px' }, ic('spark'), 'Jawapan AI'), h('div', { class: 'answer' }, raw(r.jawapan)))); }
     catch (e) { ans.replaceChildren(h('div', { class: 'note-box' }, e.message)); } finally { busy(btn, false); }
   };
   body.replaceChildren(h('div', { class: 'stack' },
@@ -618,7 +631,7 @@ async function unitAwam(id) {
   const draw = (d, editing) => {
     const filled = PAGE_LABEL.filter(([k]) => d.halaman[k]);
     const pageCards = editing ? editor(d) : filled.length
-      ? h('div', { class: 'card notes' }, filled.map(([k, l]) => h('div', {}, h('h3', {}, l), h('p', {}, d.halaman[k]))),
+      ? h('div', { class: 'card notes' }, filled.map(([k, l]) => h('div', {}, h('h3', {}, l), h('p', {}, raw(d.halaman[k])))),
           d.halaman.dikemaskini ? h('div', { class: 'muted small' }, 'Dikemas kini ' + fmtDate(String(d.halaman.dikemaskini).slice(0, 10))) : null)
       : emptyBox(mine ? 'Halaman ini masih kosong. Tekan Edit untuk isi.' : 'Guru penasihat belum mengisi halaman ini.');
     body.replaceChildren(
@@ -637,7 +650,7 @@ async function unitAwam(id) {
       e.preventDefault(); busy(save, true, 'Menyimpan');
       try { const nd = await api('halaman', Object.assign({ unitId: id }, Object.fromEntries(Object.entries(f).map(([k, el]) => [k, el.value])))); toast('Halaman unit disimpan'); draw(nd, false); }
       catch (err) { toast(err.message, true); busy(save, false); }
-    } }, PAGE_LABEL.map(([k, l]) => h('label', { class: 'field' }, h('span', {}, l), f[k] = h('textarea', { class: 'input short', maxlength: String(lim[k]) }, d.halaman[k]))),
+    } }, PAGE_LABEL.map(([k, l]) => h('label', { class: 'field' }, h('span', {}, l), f[k] = h('textarea', { class: 'input short', maxlength: String(lim[k]) }, raw(d.halaman[k])))),
       h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: () => draw(d, false) }, 'Batal'), save));
   };
   view.replaceChildren(
@@ -650,8 +663,8 @@ async function unitAwam(id) {
 }
 
 /* ---------- Programme calendar ---------- */
-const HARI = ['Isn', 'Sel', 'Rab', 'Kha', 'Jum', 'Sab', 'Ahd'];
-const BULAN_PENUH = ['Januari', 'Februari', 'Mac', 'April', 'Mei', 'Jun', 'Julai', 'Ogos', 'September', 'Oktober', 'November', 'Disember'];
+let HARI = MONTHS[LANG].days;
+let BULAN_PENUH = MONTHS[LANG].long;
 const EV = { acara: ['Acara', 'var(--gold)'], aktiviti: ['Aktiviti', 'var(--ok)'], perjumpaan: ['Perjumpaan', 'var(--navy-ink)'] };
 async function takwim(bulan) {
   bulan = /^20\d\d-\d\d$/.test(bulan || '') ? bulan : todayISO().slice(0, 7);
@@ -678,8 +691,8 @@ async function takwim(bulan) {
     const shown = d.acara.filter(e => !pick || e.tarikh === pick);
     list.replaceChildren(shown.length ? h('div', { class: 'list' }, shown.map(e => { const x = dmy(e.tarikh); const un = UNIT_BY_ID[e.unitId];
       return h('div', { class: 'li' }, h('div', { class: 'date' }, h('b', {}, x.d), h('span', {}, x.m)),
-        h('div', { class: 'grow' }, h('div', { class: 't' }, e.tajuk || (un ? un.nama : e.unitId)), h('div', { class: 's' }, h('i', { class: 'dot', style: 'background:' + EV[e.jenis][1] + ';margin-right:6px' }), [EV[e.jenis][0], e.tajuk && un ? un.nama : '', e.tempat].filter(Boolean).join(' · '))),
-        isAdmin && e.jenis === 'acara' ? h('button', { class: 'iconbtn', 'aria-label': 'Padam acara', onclick: async ev => { const b = ev.currentTarget; if (!confirm('Padam acara "' + e.tajuk + '"?')) return; busy(b, true, ''); try { d = await api('acara', { padam: e.id, bulan }); draw(); toast('Acara dipadam'); } catch (err) { toast(err.message, true); busy(b, false); } } }, ic('x')) : null); }))
+        h('div', { class: 'grow' }, h('div', { class: 't' }, e.tajuk || (un ? un.nama : e.unitId)), h('div', { class: 's' }, h('i', { class: 'dot', style: 'background:' + EV[e.jenis][1] + ';margin-right:6px' }), [t(EV[e.jenis][0]), e.tajuk && un ? un.nama : '', e.tempat].filter(Boolean).join(' · '))),
+        isAdmin && e.jenis === 'acara' ? h('button', { class: 'iconbtn', 'aria-label': 'Padam acara', onclick: async ev => { const b = ev.currentTarget; if (!confirm(t('Padam acara "' + e.tajuk + '"?'))) return; busy(b, true, ''); try { d = await api('acara', { padam: e.id, bulan }); draw(); toast('Acara dipadam'); } catch (err) { toast(err.message, true); busy(b, false); } } }, ic('x')) : null); }))
       : emptyBox(pick ? 'Tiada rekod pada ' + fmtDate(pick) + '.' : 'Tiada rekod program bulan ini.'));
   };
   draw();
@@ -729,7 +742,7 @@ async function kelas(kod) {
     list.replaceChildren(...(shown.length ? shown.map(r => {
       const det = h('details', { class: 'li roster' }, h('summary', {},
         h('span', { class: 'gpill g' + (r.gred || 'x') }, r.gred || '–'),
-        h('span', { class: 'grow' }, h('span', { class: 't' }, title(r.nama)), h('span', { class: 's' }, (r.gpa !== '' ? Number(r.gpa).toFixed(1) + '%' : 'Tiada markah') + ' · ' + r.unit.length + ' unit · ••' + r.mykad4))),
+        h('span', { class: 'grow' }, h('span', { class: 't' }, title(r.nama)), h('span', { class: 's' }, (r.gpa !== '' ? Number(r.gpa).toFixed(1) + '%' : t('Tiada markah')) + ' · ' + r.unit.length + ' unit · ••' + r.mykad4))),
         h('div', { class: 'scores' }, [['Sukan', 0, 100], ['Kelab', 1, 100], ['Beruniform', 2, 100], ['Ekstra', 3, 10]].map(([l, i, max]) => h('div', { class: 'score' }, h('span', {}, l, h('b', {}, r.skor[i] === '' ? '–' : Number(r.skor[i]).toFixed(0))),
           h('div', { class: 'bar' }, h('i', { style: `width:${Math.min(100, 100 * (Number(r.skor[i]) || 0) / max)}%` }))))),
         r.unit.length ? h('div', { class: 's', style: 'margin-top:8px' }, r.unit.join(' · ')) : null);
@@ -756,9 +769,9 @@ async function opr(rid) {
   const appendix = h('input', { type: 'checkbox' });
   const sheet = h('article', { class: 'opr' },
     h('header', {}, h('img', { src: 'icons/icon-192.png', alt: '' }), h('div', { class: 'grow' }, h('small', {}, 'SMK Katholik · Kokurikulum'), h('b', {}, 'Laporan Satu Halaman')), r.status !== 'LULUS' ? statusPill(r.status) : null),
-    h('h1', {}, r.tajuk),
-    h('dl', { class: 'meta' }, [['Unit', r.unit], ['Tarikh', fmtDate(r.tarikh)], ['Tempat', r.tempat || '–'], ['Peserta', r.peserta || '–']].map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v)))),
-    [['Objektif', r.objektif], ['Aktiviti', r.catatan], ['Hasil', r.hasil]].filter(x => x[1]).map(([k, v]) => h('section', {}, h('h2', {}, k), h('p', {}, v))),
+    h('h1', {}, raw(r.tajuk)),
+    h('dl', { class: 'meta' }, [[raw('Unit'), r.unit], ['Tarikh', fmtDate(r.tarikh)], ['Tempat', r.tempat || '–'], ['Peserta', r.peserta || '–']].map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, v)))),
+    [['Objektif', r.objektif], [LANG === 'en' ? raw('Activity') : 'Aktiviti', r.catatan], ['Hasil', r.hasil]].filter(x => x[1]).map(([k, v]) => h('section', {}, h('h2', {}, k), h('p', {}, raw(v)))),
     r.gambar.length ? h('div', { class: 'pics n' + r.gambar.length }, r.gambar.map(src => h('img', { src, alt: '' }))) : null,
     h('footer', {}, h('div', {}, h('small', {}, 'Disediakan oleh'), h('b', {}, title(r.guru) || '–')), h('div', {}, h('small', {}, 'Guru penasihat'), h('b', {}, r.penasihat.map(title).join(', ') || '–'))),
     r.kehadiran.length ? h('section', { class: 'appx' }, h('h2', {}, 'Lampiran kehadiran · ' + fmtDate(r.tarikhHadir) + ' · ' + r.kehadiran.filter(k => k.hadir).length + '/' + r.kehadiran.length + ' hadir'),
@@ -935,6 +948,7 @@ window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); S.inst
 window.addEventListener('hashchange', route);
 (async function start() {
   applyTheme();
+  setLang(LANG);
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { applyTheme(); drawChrome(); });
   loadSession();
   try { S.cfg = await fetch('config.json', { cache: 'no-store' }).then(r => r.json()); } catch (e) { S.cfg = { api: '' }; }

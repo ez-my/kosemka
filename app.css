@@ -397,3 +397,6 @@ textarea.input.short { min-height: 64px; }
   .opr { border: 0; padding: 0; border-radius: 0; }
   .opr .meta { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 }
+
+/* Language switch: a small text key beside the theme button */
+.iconbtn.lang { font: 600 12px var(--display); letter-spacing: .02em; color: var(--ink2); }
