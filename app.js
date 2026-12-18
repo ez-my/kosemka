@@ -1,7 +1,7 @@
 'use strict';
 /* KoSEMKA v2 · one small script, no framework. Screens: Utama, Murid, Guru (unit, laporan), Admin. */
 
-const VER = '2.8.1';
+const VER = '2.8.2';
 const BASE_YEAR = '2026';
 let yearOverride = '';
 const currentYear = () => todayISO().slice(0, 4);
@@ -1010,7 +1010,14 @@ async function unitAwam(id) {
     return h('article', { class: 'unit-photo-report' }, label, photos, oprLink(a, 'unit-' + id));
   };
   const roster = () => {
-    if (!mine) return h('p', { class: 'unit-message' }, 'Senarai nama untuk guru penasihat dan admin sahaja.');
+    if (!mine) {
+      const names = d.namaAhliAwam;
+      if (!Array.isArray(names)) return h('p', { class: 'unit-message' }, 'Senarai nama untuk guru penasihat dan admin sahaja.');
+      if (!names.length) return h('p', { class: 'unit-message' }, 'Belum ada ahli yang direkodkan.');
+      return h('div', { class: 'unit-roster' }, h('details', {},
+        h('summary', {}, 'Lihat senarai nama', h('span', { class: 'unit-roster-count' }, names.length)),
+        h('ul', {}, names.map(name => h('li', {}, h('b', {}, raw(name)))))));
+    }
     if (!staff) return staffState();
     if (!staff.roster) return h('p', { class: 'unit-message' }, 'Senarai ahli belum tersedia untuk tahun ini.');
     if (!staff.ahli.length) return h('p', { class: 'unit-message' }, 'Belum ada ahli yang direkodkan.');
@@ -1048,7 +1055,7 @@ async function unitAwam(id) {
         : h('p', { class: 'unit-message' }, 'Tiada gambar laporan untuk tahun ini.')),
       section(5, 'Carta Organisasi', mine ? staff ? unitOrg(staff.ajk || staff.ahli.filter(m => m.jawatan && !/^ahli(?: biasa)?$/i.test(String(m.jawatan).trim())).map(m => m.jawatan + ': ' + m.nama).join('\n')) : staffState()
         : h('p', { class: 'unit-message' }, 'Carta jawatankuasa untuk guru penasihat dan admin sahaja.'), h('span', { class: 'unit-year' }, raw(year))),
-      section(6, 'Senarai Ahli Mengikut Tingkatan', roster(), h('span', { class: 'unit-year' }, raw(year))));
+      section(6, !mine && Array.isArray(d.namaAhliAwam) ? 'Senarai Ahli Kelab' : 'Senarai Ahli Mengikut Tingkatan', roster(), h('span', { class: 'unit-year' }, raw(year))));
   };
   const editor = () => {
     const f = {}, lim = { info: 600, aktiviti: 1000, ajk: 900, pengumuman: 1000 };

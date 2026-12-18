@@ -46,6 +46,8 @@ const EN = {
   "Gambar Laporan Semasa": "Report Photos",
   "Carta Organisasi": "Organisation Chart",
   "Senarai Ahli Mengikut Tingkatan": "Members by Form",
+  "Senarai Ahli Kelab": "Club Members",
+  "Lihat senarai nama": "View member names",
   "Tiada pengumuman untuk tahun ini.": "No announcements for this year.",
   "Tiada gambar laporan untuk tahun ini.": "No report photos for this year.",
   "Carta belum diisi untuk tahun ini.": "No chart has been recorded for this year.",
