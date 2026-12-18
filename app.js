@@ -1,7 +1,7 @@
 'use strict';
 /* KoSEMKA v2 · one small script, no framework. Screens: Utama, Murid, Guru (unit, laporan), Admin. */
 
-const VER = '2.2.0';
+const VER = '2.2.1';
 const $ = (s, r = document) => r.querySelector(s);
 const view = $('#view');
 const S = { cfg: null, art: {}, awam: null, sess: null, gis: false, install: null, unitTab: 'hadir', adminTab: 'semak', unitCache: {}, hadirLink: null };
@@ -356,7 +356,8 @@ function signInView() {
   const holder = h('div', { id: 'gbtn' });
   const card = h('div', { class: 'card signin' },
     S.art.guru ? h('img', { class: 'art', src: S.art.guru, alt: '' }) : h('div', { class: 'glyph' }, ic('guru')),
-    h('h1', {}, 'Log masuk guru'), h('p', { class: 'muted small', style: 'margin:4px 0 0' }, 'Guna akaun Google (DELIMa atau Gmail) yang didaftarkan admin'), holder);
+    h('h1', {}, 'Log masuk guru'), h('p', { class: 'muted small', style: 'margin:4px 0 0' }, 'Guna akaun Google (DELIMa atau Gmail) yang didaftarkan admin'), holder,
+    h('a', { class: 'muted small', href: 'privasi.html' + (LANG === 'en' ? '#en' : ''), style: 'display:inline-block;margin-top:12px' }, 'Notis privasi'));
   view.append(card);
   if (S.cfg.dev) {
     const em = h('input', { class: 'input', type: 'email', placeholder: 'e-mel guru (mod ujian)', 'aria-label': 'E-mel' });

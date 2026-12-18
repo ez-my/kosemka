@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privasi · KoSEMKA</title>
+<meta name="description" content="Notis privasi KoSEMKA, sistem kokurikulum SMK Katholik">
+<meta name="theme-color" content="#13295c">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root { --ink: #161b2b; --ink2: #4a5168; --line: rgba(22, 27, 43, .1); --bg: #f6f5f1; --card: #fff; --navy: #13295c; }
+  @media (prefers-color-scheme: dark) { :root { --ink: #eef0f6; --ink2: #a3a9bb; --line: rgba(238, 240, 246, .1); --bg: #0f1320; --card: #171c2c; --navy: #a9c1ff; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 400 15px/1.6 'Instrument Sans', ui-sans-serif, system-ui, sans-serif; }
+  main { max-width: 640px; margin: 0 auto; padding: 24px 20px 48px; }
+  header { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; }
+  header img { width: 40px; height: 40px; border-radius: 10px; }
+  header a { color: inherit; text-decoration: none; }
+  header b { display: block; font: 600 17px/1.1 'Bricolage Grotesque', ui-sans-serif, system-ui, sans-serif; }
+  header span { color: var(--ink2); font-size: 13px; }
+  nav { margin-left: auto; display: flex; gap: 4px; }
+  nav a { padding: 6px 10px; border-radius: 8px; color: var(--ink2); font-weight: 600; font-size: 13px; text-decoration: none; border: 1px solid var(--line); }
+  nav a[aria-current] { color: var(--navy); border-color: var(--navy); }
+  h1 { font: 600 26px/1.2 'Bricolage Grotesque', ui-sans-serif, system-ui, sans-serif; margin: 0 0 4px; }
+  h2 { font: 600 16px/1.3 'Bricolage Grotesque', ui-sans-serif, system-ui, sans-serif; margin: 24px 0 4px; }
+  p, li { color: var(--ink2); margin: 0 0 8px; }
+  ul { padding-left: 20px; margin: 0; }
+  .date { font-size: 13px; color: var(--ink2); }
+  section { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 4px 20px 16px; margin-top: 16px; }
+  [hidden] { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <a href="./"><img src="icons/icon-192.png" alt=""></a>
+    <a href="./"><b>KoSEMKA</b><span>SMK Katholik</span></a>
+    <nav><a href="#ms" data-l="ms">BM</a><a href="#en" data-l="en">EN</a></nav>
+  </header>
+
+  <article lang="ms" data-lang="ms">
+    <h1>Notis privasi</h1>
+    <p class="date">Dikemas kini 18 Disember 2026</p>
+    <section>
+      <h2>Apa itu KoSEMKA</h2>
+      <p>KoSEMKA ialah sistem rekod kokurikulum SMK Katholik: kehadiran unit, laporan aktiviti dan markah PAJSK murid. Ia digunakan oleh guru, pentadbir dan murid sekolah ini sahaja.</p>
+      <h2>Log masuk Google untuk guru</h2>
+      <p>Apabila guru log masuk dengan Google, KoSEMKA hanya menerima nama, alamat e-mel dan gambar profil akaun itu. E-mel digunakan untuk menyemak sama ada guru itu didaftarkan oleh pentadbir. KoSEMKA tidak membaca e-mel, fail Drive atau data lain dalam akaun Google guru.</p>
+      <h2>Data murid</h2>
+      <ul>
+        <li>Nombor MyKad tidak disimpan dalam bentuk asal. Ia disimpan sebagai kod rahsia sehala dan 4 digit akhir sahaja, dan tidak disimpan pada telefon.</li>
+        <li>Nama murid dan markah hanya dipaparkan kepada guru dan pentadbir yang log masuk, atau kepada murid yang memasukkan MyKad dan kelas sendiri.</li>
+        <li>Halaman awam hanya menunjukkan angka ringkasan. Kumpulan kurang daripada 5 murid tidak dipaparkan.</li>
+        <li>Gambar aktiviti hanya dipaparkan kepada umum selepas diluluskan pentadbir dan jika guru memilih untuk memaparkannya.</li>
+      </ul>
+      <h2>Di mana data disimpan</h2>
+      <p>Semua rekod disimpan dalam Google Drive dan Google Sheets milik akaun pentadbir sistem. Data tidak dijual atau dikongsi dengan pihak lain.</p>
+      <h2>Pembantu AI</h2>
+      <p>Pembantu AI (Google Gemini) hanya menerima angka ringkasan dan teks laporan yang ditulis guru. Nama murid dan MyKad tidak dihantar.</p>
+      <h2>Pertanyaan atau pembetulan</h2>
+      <p>Untuk menyemak, membetulkan atau memadam rekod, hubungi Unit Kokurikulum SMK Katholik.</p>
+    </section>
+  </article>
+
+  <article lang="en" data-lang="en" hidden>
+    <h1>Privacy notice</h1>
+    <p class="date">Updated 18 December 2026</p>
+    <section>
+      <h2>What KoSEMKA is</h2>
+      <p>KoSEMKA is the co-curriculum record system of SMK Katholik: unit attendance, activity reports and student PAJSK scores. It is used only by this school's teachers, administrators and students.</p>
+      <h2>Google sign-in for teachers</h2>
+      <p>When a teacher signs in with Google, KoSEMKA receives only the account's name, e-mail address and profile photo. The e-mail is used to check that the teacher was registered by an administrator. KoSEMKA does not read the teacher's e-mail, Drive files or any other data in their Google account.</p>
+      <h2>Student data</h2>
+      <ul>
+        <li>MyKad numbers are not stored as they are. Only a one-way secret code and the last 4 digits are kept, and nothing is stored on the phone.</li>
+        <li>Student names and scores are shown only to signed-in teachers and administrators, or to a student who enters their own MyKad and class.</li>
+        <li>Public pages show only summary figures. Groups of fewer than 5 students are not shown.</li>
+        <li>Activity photos are shown to the public only after an administrator approves them and only if the teacher chose to show them.</li>
+      </ul>
+      <h2>Where the data is kept</h2>
+      <p>All records are kept in Google Drive and Google Sheets owned by the system administrator's account. Data is never sold or shared with anyone else.</p>
+      <h2>AI helper</h2>
+      <p>The AI helper (Google Gemini) receives only summary figures and report text written by teachers. Student names and MyKad numbers are never sent.</p>
+      <h2>Questions or corrections</h2>
+      <p>To check, correct or delete a record, contact the SMK Katholik Co-curriculum Unit.</p>
+    </section>
+  </article>
+</main>
+<script>
+  (function () {
+    var pick = location.hash === '#en' || (location.hash !== '#ms' && (localStorage.getItem('ko.bahasa') === 'en'));
+    function show(l) {
+      document.documentElement.lang = l;
+      document.querySelectorAll('[data-lang]').forEach(function (a) { a.hidden = a.dataset.lang !== l; });
+      document.querySelectorAll('nav a').forEach(function (a) { if (a.dataset.l === l) a.setAttribute('aria-current', 'true'); else a.removeAttribute('aria-current'); });
+      document.title = (l === 'en' ? 'Privacy' : 'Privasi') + ' · KoSEMKA';
+    }
+    show(pick ? 'en' : 'ms');
+    window.addEventListener('hashchange', function () { show(location.hash === '#en' ? 'en' : 'ms'); });
+  })();
+</script>
+</body>
+</html>

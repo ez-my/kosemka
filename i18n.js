@@ -96,7 +96,7 @@ const EN = {
   'SMK Katholik · Kokurikulum': 'SMK Katholik · Co-curriculum', 'Laporan Satu Halaman': 'One-Page Report',
   'Disediakan oleh': 'Prepared by', 'Hadir': 'Present', 'Tidak hadir': 'Absent', 'Cetak / PDF': 'Print / PDF',
   'Sertakan lampiran kehadiran': 'Include the attendance appendix', 'Staf sahaja. Nama murid tidak dipaparkan kepada umum.': 'Staff only. Student names are never shown to the public.',
-  'Pentadbir': 'Administrator',
+  'Pentadbir': 'Administrator', 'Notis privasi': 'Privacy notice',
   // admin teachers
   'Cari guru': 'Search teachers', 'tiada e-mel': 'no e-mail', 'guru tanpa unit': 'teachers without units',
   'unit tanpa ketua': 'units without a leader', 'murid tanpa unit': 'students without units',
