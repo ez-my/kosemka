@@ -1,7 +1,7 @@
 'use strict';
 /* KoSEMKA v2 · one small script, no framework. Screens: Utama, Murid, Guru (unit, laporan), Admin. */
 
-const VER = '2.8.2';
+const VER = '2.8.3';
 const BASE_YEAR = '2026';
 let yearOverride = '';
 const currentYear = () => todayISO().slice(0, 4);
@@ -537,8 +537,10 @@ async function unitPage(id) {
   if (selectedYear() !== year) return;
   S.unitCache[id] = d;
   const u = d.unit;
-  const present = new Set(d.hadir || []);
-  const fresh = d.hadir === null;
+  const memberIds = new Set(d.ahli.map(a => a.id));
+  const present = new Set((d.hadir || []).filter(id => memberIds.has(id)));
+  let savedCount = d.hadir === null ? null : present.size;
+  let dirty = false;
   const head = h('div', { class: 'uhead' }, h('a', { class: 'iconbtn', href: '#/guru', 'aria-label': 'Kembali' }, ic('back')), unitIcon(u),
     h('div', { class: 'grow' }, h('h1', { style: 'font-size:19px' }, u.nama), h('div', { class: 'muted small' }, raw((year === BASE_YEAR ? d.ahli.length + ' ' + t('ahli') + ' · ' : '') + d.sesi.length + ' ' + t('sesi direkod')))),
     h('a', { class: 'iconbtn', href: '#/unit/' + id, 'aria-label': 'Halaman unit', title: 'Halaman unit' }, ic('edit')));
@@ -552,31 +554,82 @@ async function unitPage(id) {
     if (year !== currentYear()) return h('div', { class: 'stack' },
       d.sesi.length ? d.sesi.map(dt => h('button', { class: 'btn', onclick: () => { sessionStorage.setItem('ko.tarikh', dt); route(); } }, raw(fmtDate(dt)))) : emptyBox('Tiada rekod'),
       d.hadir !== null ? h('p', { class: 'card' }, raw(fmtDate(d.tarikh) + ' · ' + d.hadir.length + ' ' + t('Hadir'))) : null);
-    const count = h('span', { class: 'big' });
-    const upd = () => { count.textContent = present.size + '/' + d.ahli.length; };
-    upd();
-    const date = h('input', { class: 'input', type: 'date', value: d.tarikh, max: todayISO(), 'aria-label': 'Tarikh sesi', style: 'width:auto' });
+    if (!d.ahli.length) return emptyBox('Belum ada ahli yang direkodkan.');
+    const count = h('span', { class: 'big', 'aria-live': 'polite' });
+    const state = h('div', { class: 'muted small' });
+    const date = h('input', { class: 'input', type: 'date', value: d.tarikh, max: todayISO(), 'aria-label': t('Tarikh sesi') });
     date.addEventListener('change', () => { if (date.value) { sessionStorage.setItem('ko.tarikh', date.value); route(); } });
-    const rows = d.ahli.map(a => {
-      const b = h('button', { class: 'who', role: 'checkbox', 'aria-checked': String(present.has(a.id)), type: 'button', onclick: () => {
-        present.has(a.id) ? present.delete(a.id) : present.add(a.id); b.setAttribute('aria-checked', String(present.has(a.id))); upd();
-      } }, h('span', { class: 'tick' }, ic('check')), h('span', { class: 'grow' }, h('div', { class: 't' }, String(a.nama).toLowerCase()), h('div', { class: 's' }, a.kelas.toLowerCase() + (a.jawatan ? ' · ' + a.jawatan : ''))));
-      return b;
+    const groups = new Map();
+    d.ahli.forEach(a => {
+      // The existing unit API prefixes each class label with the student's form.
+      const form = String(a.kelas || '').trim().match(/^([1-6])(?=\s|[A-Z]|$)/i)?.[1] || '';
+      if (!groups.has(form)) groups.set(form, []);
+      groups.get(form).push(a);
     });
-    const save = h('button', { class: 'btn primary grow' }, ic('check'), fresh ? 'Simpan' : 'Kemas kini');
-    // After saving, the count and date can go straight into a new report (the OPR attendance appendix).
-    const use = h('button', { class: 'btn gold', hidden: fresh, onclick: () => { S.hadirLink = { unitId: id, tarikh: date.value, n: present.size, jumlah: d.ahli.length }; location.hash = '#/lapor/' + id; } }, ic('doc'), 'Guna dalam laporan');
+    let saving = false;
+    const displays = [], toggles = [];
+    const sync = () => {
+      count.textContent = present.size + '/' + d.ahli.length;
+      state.textContent = dirty ? t('Belum disimpan') : t(savedCount === null ? 'Belum direkod' : 'Sudah direkod');
+      displays.forEach(({ members, badge }) => {
+        badge.textContent = members.reduce((n, a) => n + Number(present.has(a.id)), 0) + '/' + members.length;
+      });
+      toggles.forEach(({ a, button }) => button.setAttribute('aria-checked', String(present.has(a.id))));
+      use.hidden = dirty || savedCount === null;
+    };
+    const mark = (members, checked) => {
+      if (saving) return;
+      members.forEach(a => { if (checked) present.add(a.id); else present.delete(a.id); });
+      dirty = true; sync();
+    };
+    const groupList = [...groups].sort(([a], [b]) => (Number(a) || 99) - (Number(b) || 99)).map(([form, members], index) => {
+      const badge = h('span', { class: 'unit-roster-count' });
+      displays.push({ members, badge });
+      const rows = members.map(a => {
+        const button = h('button', { class: 'who', role: 'checkbox', type: 'button', onclick: () => mark([a], !present.has(a.id)) },
+          h('span', { class: 'tick', 'aria-hidden': 'true' }, ic('check')),
+          h('span', { class: 'grow' }, h('span', { class: 't' }, raw(String(a.nama).toLowerCase())),
+            h('span', { class: 's' }, raw(String(a.kelas || '').toLowerCase() + (a.jawatan ? ' · ' + a.jawatan : '')))));
+        toggles.push({ a, button });
+        return button;
+      });
+      const label = form ? t('Tingkatan') + ' ' + form : t('Tingkatan belum ditetapkan');
+      const details = h('details', { class: 'att-form', open: index === 0 },
+        h('summary', {}, raw(label), badge),
+        h('div', { class: 'att-form-actions' },
+          h('button', { class: 'btn sm', type: 'button', 'aria-label': t('Tandakan semua hadir') + ': ' + label, onclick: () => mark(members, true) }, 'Semua hadir'),
+          h('button', { class: 'btn sm ghost', type: 'button', 'aria-label': t('Kosongkan tanda') + ': ' + label, onclick: () => mark(members, false) }, 'Kosongkan')),
+        h('div', { class: 'list' }, rows));
+      return details;
+    });
+    const save = h('button', { class: 'btn primary grow', type: 'button' }, ic('check'), savedCount === null ? 'Simpan' : 'Kemas kini');
+    const use = h('button', { class: 'btn gold', type: 'button', onclick: () => {
+      if (dirty || savedCount === null) return;
+      S.hadirLink = { unitId: id, tarikh: d.tarikh, n: savedCount, jumlah: d.ahli.length };
+      location.hash = '#/lapor/' + id;
+    } }, ic('doc'), 'Guna dalam laporan');
     save.addEventListener('click', async () => {
+      if (saving) return;
+      saving = true;
+      date.disabled = true;
       busy(save, true, 'Menyimpan');
-      try { const r = await api('hadir', { unitId: id, tarikh: date.value, hadir: [...present] }); toast('Disimpan: ' + r.hadir + '/' + r.jumlah + ' hadir'); use.hidden = false; }
-      catch (e) { toast(e.message, true); } finally { busy(save, false); }
+      try {
+        const r = await api('hadir', { unitId: id, tarikh: d.tarikh, hadir: [...present] });
+        savedCount = r.hadir; dirty = false;
+        toast('Disimpan: ' + r.hadir + '/' + r.jumlah + ' hadir'); sync();
+      } catch (e) { toast(e.message, true); } finally {
+        saving = false; date.disabled = false; busy(save, false);
+        if (savedCount !== null) save.replaceChildren(ic('check'), document.createTextNode(t('Kemas kini')));
+      }
     });
+    sync();
     return h('div', {},
-      h('div', { class: 'att-sum' }, h('div', { class: 'grow', style: 'flex:1' }, count, h('div', { class: 'muted small' }, fresh ? 'Belum direkod' : 'Sudah direkod')), date),
-      h('div', { class: 'row', style: 'margin-bottom:8px' },
-        h('button', { class: 'btn sm', onclick: () => { d.ahli.forEach(a => present.add(a.id)); rows.forEach(r => r.setAttribute('aria-checked', 'true')); upd(); } }, 'Semua hadir'),
-        h('button', { class: 'btn sm ghost', onclick: () => { present.clear(); rows.forEach(r => r.setAttribute('aria-checked', 'false')); upd(); } }, 'Kosongkan')),
-      h('div', { class: 'list' }, rows),
+      h('div', { class: 'att-sum' }, h('div', { class: 'grow', style: 'flex:1' }, count, state), date),
+      h('div', { class: 'att-form-actions att-unit-actions' },
+        h('button', { class: 'btn sm', type: 'button', onclick: () => mark(d.ahli, true) }, 'Semua hadir (unit)'),
+        h('button', { class: 'btn sm ghost', type: 'button', onclick: () => mark(d.ahli, false) }, 'Kosongkan semua')),
+      h('div', { class: 'unit-roster att-groups', 'aria-label': t('Kehadiran Mengikut Tingkatan') }, groupList),
+      h('p', { class: 'muted small' }, 'Murid yang tidak ditanda dikira tidak hadir apabila disimpan.'),
       h('div', { class: 'sticky-save row' }, save, use));
   };
   const reports = () => h('div', { class: 'stack', style: 'margin-top:12px' },

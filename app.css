@@ -527,3 +527,12 @@ textarea.input.short { min-height: 64px; }
 .unit-roster li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 10px;padding:6px 10px;border-top:1px solid var(--line);overflow-wrap:anywhere;font-size:12px}.unit-roster li span{color:var(--ink2)}
 .scope-select{background:var(--card)}
 @media (max-width:440px){.unit-section-head>.btn{padding-inline:8px;font-size:12px}.unit-advisers{grid-template-columns:1fr}.unit-org li{min-width:min(108px,100%)}}
+
+/* The same per-form checklist is used by every unit. */
+.att-sum { flex-wrap: wrap; }
+.att-sum input { width: auto; max-width: 100%; min-width: 0; }
+.att-form-actions { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 10px; }
+.att-form .list { margin: 0; border-width: 1px 0 0; border-radius: 0; }
+.att-form .who .t, .att-form .who .s { display: block; overflow-wrap: anywhere; }
+.att-groups + .sticky-save { flex-wrap: wrap; }
+.att-unit-actions { padding: 0 0 10px; }

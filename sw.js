@@ -1,6 +1,6 @@
 // KoSEMKA service worker: the app opens instantly and works offline; data always comes fresh from the API.
-const V = 'kosemka-2.8.2';
-const SHELL = ['./', 'index.html', 'app.css?v=2.8.2', 'i18n.js?v=2.8.2', 'app.js?v=2.8.2', 'wakil-opr.js?v=2.8.2', 'wakil-opr.css?v=2.8.2', 'manifest.webmanifest', 'icons/school-crest.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-180.png'];
+const V = 'kosemka-2.8.3';
+const SHELL = ['./', 'index.html', 'app.css?v=2.8.3', 'i18n.js?v=2.8.3', 'app.js?v=2.8.3', 'wakil-opr.js?v=2.8.3', 'wakil-opr.css?v=2.8.3', 'manifest.webmanifest', 'icons/school-crest.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-180.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(V).then(c => c.addAll(SHELL.map(path => new Request(path, { cache: 'reload' })))).then(() => self.skipWaiting()));
