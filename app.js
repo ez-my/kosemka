@@ -1,7 +1,7 @@
 'use strict';
 /* KoSEMKA v2 · one small script, no framework. Screens: Utama, Murid, Guru (unit, laporan), Admin. */
 
-const VER = '2.4.1';
+const VER = '2.4.2';
 const $ = (s, r = document) => r.querySelector(s);
 const view = $('#view');
 const S = { cfg: null, art: {}, awam: null, sess: null, gis: false, install: null, unitTab: 'hadir', adminTab: 'semak', unitCache: {}, hadirLink: null };
