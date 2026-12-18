@@ -458,3 +458,23 @@ textarea.input.short { min-height: 64px; }
 
 /* Language switch: a small text key beside the theme button */
 .iconbtn.lang { font: 600 12px var(--display); letter-spacing: .02em; color: var(--ink2); }
+
+/* Year scope and photo-first report */
+.scope-bar:not([hidden]){display:flex;justify-content:flex-end;max-width:1080px;margin:8px auto 0;padding:0 16px}
+.scope-bar label{display:flex;gap:8px;align-items:center;font-size:.82rem;font-weight:700}
+.scope-select{font:inherit;color:var(--ink);background:var(--paper,#fff);border:1px solid var(--line,#cfd7e3);border-radius:6px;padding:.45rem .6rem;min-height:38px}
+.opr .opr-title{background:#101f37;color:#fff;padding:20px 22px;border-radius:0;margin-bottom:0}
+.opr .opr-title p{color:#f0bf68}.opr .opr-state{background:#efbe65;color:#101f37}
+.opr-grid{display:grid;grid-template-columns:minmax(115px,23%) minmax(0,1fr)}
+.opr-rail{background:#182c46;color:white;padding:17px 13px;overflow-wrap:anywhere}
+.opr-rail h2,.opr-evidence h2{font-size:.79rem;letter-spacing:.08em;text-transform:uppercase}
+.opr-rail h2{color:#f0bf68}.opr-rail dl{margin:0}.opr-rail dl div{padding:7px 0;border-top:1px solid #52627b}
+.opr-rail dt{font-size:.72rem;color:#d4dfeb}.opr-rail dd{margin:0;font-weight:700}.opr-main{padding:15px;background:#f8f5ed;min-width:0;color:#12243b}
+.opr .opr-evidence{margin-top:0}.opr .opr-evidence h2{margin:0 0 8px}.opr .pics figure{background:#ece8df}.opr .opr-copy{margin-top:8px}
+.opr footer.opr-signoffs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:10px 12px;background:#f0d497;color:#12243b;border-top:2px solid #b78637;overflow-wrap:anywhere}
+.opr-signoffs small{color:#484237!important}.opr-signoffs span{display:block;height:22px;border-bottom:1px solid #9d7942;margin-bottom:4px}.opr-signoffs b{line-height:1.25}
+@media screen and (max-width:540px){.opr-grid{display:block}.opr-rail dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}.opr footer.opr-signoffs{gap:7px}.opr-signoffs b{font-size:.75rem}}
+@media print{.scope-bar{display:none!important}.opr{print-color-adjust:exact;-webkit-print-color-adjust:exact}.opr-grid{break-inside:auto}.opr-rail,.opr-signoffs{break-inside:avoid}}
+.opr .opr-title h1{color:#fff}
+.opr footer.opr-signoffs{margin-top:0}
+.opr .pics.n3{grid-template-columns:repeat(2,minmax(0,1fr))}

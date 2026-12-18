@@ -1,7 +1,11 @@
 'use strict';
 /* KoSEMKA v2 · one small script, no framework. Screens: Utama, Murid, Guru (unit, laporan), Admin. */
 
-const VER = '2.6.0';
+const VER = '2.7.0';
+const BASE_YEAR = '2026';
+let yearOverride = '';
+const currentYear = () => todayISO().slice(0, 4);
+const selectedYear = () => yearOverride || currentYear();
 const $ = (s, r = document) => r.querySelector(s);
 const view = $('#view');
 const S = { cfg: null, art: {}, awam: null, sess: null, gis: false, install: null, unitTab: 'hadir', adminTab: 'semak', unitCache: {}, hadirLink: null };
@@ -91,7 +95,7 @@ async function api(fn, args, opt) {
   if (!S.cfg.api) throw new Error('Aplikasi belum disambung ke pelayan. Admin perlu isi config.json.');
   let res;
   try {
-    const r = await fetch(S.cfg.api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn, args: args || {}, s: S.sess && S.sess.s }), redirect: 'follow' });
+    const r = await fetch(S.cfg.api, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ fn, args: Object.assign({ tahun: selectedYear() }, args), s: S.sess && S.sess.s }), redirect: 'follow' });
     res = await r.json();
   } catch (e) { throw new Error('Tiada sambungan. Cuba lagi.'); }
   if (!res.ok) {
@@ -145,6 +149,22 @@ function drawChrome() {
     if (r === 'admin' && S.pending) a.append(h('span', { class: 'badge' }, S.pending));
     return a;
   }));
+  const year = $('#yearScope');
+  const yearLabel = LANG === 'en' ? 'Year' : 'Tahun';
+  const selected = selectedYear();
+  const latest = Math.max(Number(currentYear()), Number(selected));
+  const earliest = Math.min(Number(BASE_YEAR), Number(selected));
+  const select = h('select', { 'aria-label': yearLabel, class: 'scope-select' },
+    Array.from({ length: latest - earliest + 1 }, (_, i) => String(latest - i)).map(y =>
+      h('option', { value: y, selected: y === selected }, raw(y + (y === currentYear() ? (LANG === 'en' ? ' · Current' : ' · Semasa') : '')))));
+  select.onchange = () => {
+    yearOverride = select.value === currentYear() ? '' : select.value;
+    S.awam = null; S.unitCache = {}; S.hadirLink = null;
+    if (route === 'takwim' && location.hash !== '#/takwim/' + scopeMonth()) location.hash = '#/takwim/' + scopeMonth();
+    else { if (route === 'u') S.unitTab = 'lapor'; renderRoute(); }
+  };
+  year.hidden = route === 'opr' || route === 'lapor';
+  year.replaceChildren(h('label', {}, raw(yearLabel + ' '), select));
   const acts = $('#topActions');
   acts.replaceChildren(h('button', { class: 'iconbtn lang', 'aria-label': LANG === 'en' ? 'Bahasa Melayu' : 'English', title: LANG === 'en' ? 'Bahasa Melayu' : 'English', lang: LANG === 'en' ? 'ms' : 'en', onclick: toggleLang }, raw(LANG === 'en' ? 'BM' : 'EN')),
     h('button', { class: 'iconbtn', 'aria-label': isDark() ? 'Mod cerah' : 'Mod gelap', title: isDark() ? 'Mod cerah' : 'Mod gelap', onclick: toggleTheme }, ic(isDark() ? 'sun' : 'moon')));
@@ -160,9 +180,12 @@ async function doInstall() {
 
 /* ---------- router ---------- */
 const ROUTES = { '': home, murid: murid, guru: guru, u: unitPage, lapor: lapor, admin: admin, unit: unitAwam, takwim: takwim, kelas: kelas, opr: opr, arkib: oprArkib, wakil: wakilForm };
+function renderRoute() { route(); }
+function scopeMonth() { return selectedYear() === currentYear() ? todayISO().slice(0, 7) : selectedYear() + '-01'; }
 async function route() {
   const parts = location.hash.replace(/^#\/?/, '').split('/');
   const fn = ROUTES[parts[0]] || home;
+  if (parts[0] === 'takwim' && /^20\d{2}-\d{2}$/.test(parts[1] || '')) yearOverride = parts[1].slice(0, 4) === currentYear() ? '' : parts[1].slice(0, 4);
   drawChrome();
   view.replaceChildren();
   view.className = 'view-in';
@@ -176,11 +199,15 @@ async function route() {
 // Show the last copy at once, then refresh in the background (at most every 30 s) and redraw Utama if it changed.
 let awamAt = 0;
 async function getAwam(fresh) {
-  const cached = S.awam || JSON.parse(localStorage.getItem('ko.awam') || 'null');
+  const year = selectedYear();
+  let saved;
+  try { saved = JSON.parse(localStorage.getItem('ko.awam') || 'null'); } catch (_) { /* no cache */ }
+  const cached = [S.awam, saved].find(d => d?.tahun === year);
   if (cached && !S.awam) { S.awam = cached; indexUnits(cached.units); }
   if (cached && !fresh && Date.now() - awamAt < 30e3) return cached;
   awamAt = Date.now();
-  const load = api('awam').then(d => {
+  const load = api('awam', { tahun: year }).then(d => {
+    if (selectedYear() !== year) return d;
     const changed = JSON.stringify(d) !== JSON.stringify(S.awam);
     S.awam = d; localStorage.setItem('ko.awam', JSON.stringify(d)); indexUnits(d.units);
     if (cached && changed && location.hash.replace(/^#\/?/, '') === '') route();
@@ -200,13 +227,14 @@ const ACARA = [
   ['Karnival Stemosaurus', '2026-07', 'stemosaurus']
 ];
 function eventSlides() {
-  const all = ACARA.flatMap(([nama, bulan, fail]) => [1, 2, 3, 4].map(i => ({ nama, bulan, src: `art/acara/${fail}-${i}.jpg` })));
+  const all = ACARA.filter(([, month]) => month.slice(0, 4) === selectedYear()).flatMap(([nama, bulan, fail]) => [1, 2, 3, 4].map(i => ({ nama, bulan, src: `art/acara/${fail}-${i}.jpg` })));
   for (let i = all.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [all[i], all[j]] = [all[j], all[i]]; }
   return all;
 }
 // Shows one random event photo behind the hero and moves to the next every few seconds, or when tapped.
 function heroPhotos(hero) {
   const slides = eventSlides();
+  if (!slides.length) return;
   let at = 0, timer = 0;
   const layers = [h('div', { class: 'ph on', role: 'img' }), h('div', { class: 'ph', role: 'img' })];
   const cap = h('div', { class: 'evcap' });
@@ -238,12 +266,14 @@ function heroPhotos(hero) {
 const JENIS = [['sukan', 'Sukan'], ['kelab', 'Kelab'], ['beruniform', 'Beruniform'], ['rumah', 'Rumah']];
 async function home() {
   view.append(h('div', { class: 'muted small' }, 'Memuatkan…'));
+  const year = selectedYear();
   const d = await getAwam();
+  if (year !== selectedYear() || location.hash.replace(/^#\/?/, '') !== '') return;
   const total = Math.max(1, d.murid);
   const hero = h('section', { class: 'hero' + (S.art.hero ? '' : ' noart'), style: S.art.hero ? `background-image:url("${S.art.hero}")` : '' },
     h('h1', { class: 'sr' }, 'Kokurikulum SMK Katholik'),
     h('div', { class: 'k' },
-      h('div', {}, h('b', {}, d.murid), h('span', {}, 'murid')),
+      h('div', {}, h('b', {}, d.roster === false ? '—' : d.murid), h('span', {}, 'murid')),
       h('div', {}, h('b', {}, d.unit), h('span', {}, 'unit')),
       h('div', {}, h('b', {}, d.aktiviti), h('span', {}, LANG === 'en' && d.aktiviti === 1 ? raw('activity') : 'aktiviti'))),
     h('div', { class: 'gradebar', role: 'img', 'aria-label': `Gred PAJSK: A ${d.gred.A}, B ${d.gred.B}, C ${d.gred.C}` },
@@ -264,7 +294,7 @@ async function home() {
     chips.replaceChildren(...HOME_JENIS.map(([k, label]) => h('button', { class: 'chip', 'aria-pressed': String(k === jenis), onclick: () => { jenis = k; sessionStorage.setItem('ko.jenis', k); drawUnits(); } },
       label, h('span', { class: 'n' }, d.units.filter(u => u.jenis === k).length))));
     grid.replaceChildren(...d.units.filter(u => u.jenis === jenis).map(u => h('a', { class: 'unit', href: '#/unit/' + u.id, title: u.nama },
-      unitIcon(u), h('span', { class: 'nm' }, shortName(u.nama)), h('span', { class: 'ct' }, u.jenis === 'rumah' && !u.ahli ? 'Rumah sukan' : u.ahli + ' ahli'))));
+      unitIcon(u), h('span', { class: 'nm' }, shortName(u.nama)), h('span', { class: 'ct' }, u.jenis === 'rumah' && !u.ahli ? 'Rumah sukan' : d.roster === false ? '' : u.ahli + ' ahli'))));
   };
   drawUnits();
 
@@ -278,12 +308,13 @@ async function home() {
     ? h('div', { class: 'list' }, d.kalendar.slice(0, 3).map(k => { const x = dmy(k.tarikh); return h('a', { class: 'li', href: '#/takwim/' + k.tarikh.slice(0, 7) },
         h('div', { class: 'date' }, h('b', {}, x.d), h('span', {}, x.m)),
         h('div', { class: 'grow' }, h('div', { class: 't' }, k.tajuk), h('div', { class: 's' }, [k.tempat, UNIT_BY_ID[k.unitId] && UNIT_BY_ID[k.unitId].nama].filter(Boolean).join(' · ')))); }))
-    : h('a', { class: 'empty', href: '#/takwim', style: 'text-decoration:none' }, ic('cal'), h('span', {}, 'Tiada acara akan datang. Lihat takwim bulan ini.'));
+    : h('a', { class: 'empty', href: '#/takwim', style: 'text-decoration:none' }, ic('cal'), h('span', {}, selectedYear() === currentYear() ? 'Tiada acara akan datang. Lihat takwim bulan ini.' : raw(LANG === 'en' ? 'No calendar entries for this year.' : 'Tiada acara bagi tahun ini.')));
 
-  view.replaceChildren(hero, acts,
+  view.replaceChildren(hero, d.roster === false ? h('p', { class: 'note-box' },
+    raw(LANG === 'en' ? 'The student roster and PAJSK scores are only available for 2026.' : 'Senarai murid dan markah PAJSK hanya tersedia untuk 2026.')) : null, acts,
     h('section', { class: 'sec' }, h('div', { class: 'sec-h' }, h('h2', {}, 'Unit')), chips, grid),
     h('section', { class: 'sec' }, h('div', { class: 'sec-h' }, h('h2', {}, 'Galeri')), gal),
-    h('section', { class: 'sec' }, h('div', { class: 'sec-h' }, h('h2', {}, 'Takwim'), h('a', { href: '#/takwim' }, 'Bulan ini')), kal),
+    h('section', { class: 'sec' }, h('div', { class: 'sec-h' }, h('h2', {}, 'Takwim'), h('a', { href: '#/takwim' }, selectedYear() === currentYear() ? 'Bulan ini' : raw(selectedYear()))), kal),
     dashboard(d));
 }
 
@@ -358,7 +389,7 @@ function emptyBox(text) {
 
 /* ---------- Murid ---------- */
 async function murid() {
-  const d = await getAwam();
+  const d = selectedYear() === BASE_YEAR ? await getAwam() : await api('awam', { tahun: BASE_YEAR });
   let kod = sessionStorage.getItem('ko.kelas') || '';
   const forms = {};
   (d.kelas || []).forEach(k => { (forms[k.tingkatan] = forms[k.tingkatan] || []).push(k); });
@@ -380,7 +411,7 @@ async function murid() {
     const mykad = input.value.replace(/\D/g, '');
     if (mykad.length !== 12) return toast('MyKad mesti 12 digit', true);
     busy(btn, true, 'Menyemak');
-    try { const m = await api('murid', { mykad, kelasKod: kod }); input.value = ''; form.hidden = true; out.replaceChildren(studentCard(m, () => { out.replaceChildren(); form.hidden = false; input.focus(); })); }
+    try { const m = await api('murid', { mykad, kelasKod: kod }); if (!form.isConnected) return; input.value = ''; form.hidden = true; out.replaceChildren(studentCard(m, () => { out.replaceChildren(); form.hidden = false; input.focus(); })); }
     catch (err) { toast(err.message, true); }
     finally { busy(btn, false); }
   } },
@@ -397,7 +428,7 @@ function studentCard(m, again) {
       h('div', { class: 'result-head' }, h('div', { class: 'grade', 'aria-label': 'Gred ' + m.gred }, m.gred || '–'),
         h('div', { class: 'grow', style: 'min-width:0' }, h('h1', { style: 'font-size:18px;text-transform:capitalize' }, String(m.nama).toLowerCase()),
           h('div', { class: 'muted small' }, 'Tingkatan ' + m.tingkatan + ' ' + m.kelas + (m.gpa ? ' · PAJSK ' + Number(m.gpa).toFixed(1) + '%' : '')))),
-      h('div', { class: 'scores' }, sc.map(([l, v, max]) => h('div', { class: 'score' }, h('span', {}, l, h('b', {}, v === '' || v == null ? '–' : Number(v).toFixed(0) + (max === 10 ? '/10' : ''))),
+      m.roster === false ? h('p', { class: 'muted small' }, raw(LANG === 'en' ? 'No PAJSK snapshot for ' + m.tahun : 'Tiada rekod PAJSK bagi ' + m.tahun)) : h('div', { class: 'scores' }, sc.map(([l, v, max]) => h('div', { class: 'score' }, h('span', {}, l, h('b', {}, v === '' || v == null ? '–' : Number(v).toFixed(0) + (max === 10 ? '/10' : ''))),
         h('div', { class: 'bar' }, h('i', { style: `width:${Math.max(0, Math.min(100, 100 * (Number(v) || 0) / max))}%` })))))),
     h('div', { class: 'list' }, m.unit.map(u => {
       const p = u.sesi ? Math.round(100 * u.hadir / u.sesi) : 0;
@@ -498,15 +529,18 @@ async function finishLogin(idToken) {
 /* ---------- Unit: attendance and reports ---------- */
 async function unitPage(id) {
   if (!S.sess) { location.hash = '#/guru'; return; }
-  let tarikh = sessionStorage.getItem('ko.tarikh') || todayISO();
+  const year = selectedYear();
+  const savedDate = sessionStorage.getItem('ko.tarikh') || '';
+  let tarikh = savedDate.slice(0, 4) === year ? savedDate : year === currentYear() ? todayISO() : year + '-01-01';
   view.append(h('div', { class: 'muted small' }, 'Memuatkan…'));
-  const d = await api('unit', { unitId: id, tarikh });
+  const d = await api('unit', { unitId: id, tarikh, tahun: year });
+  if (selectedYear() !== year) return;
   S.unitCache[id] = d;
   const u = d.unit;
   const present = new Set(d.hadir || []);
   const fresh = d.hadir === null;
   const head = h('div', { class: 'uhead' }, h('a', { class: 'iconbtn', href: '#/guru', 'aria-label': 'Kembali' }, ic('back')), unitIcon(u),
-    h('div', { class: 'grow' }, h('h1', { style: 'font-size:19px' }, u.nama), h('div', { class: 'muted small' }, d.ahli.length + ' ahli · ' + d.sesi.length + ' sesi direkod')),
+    h('div', { class: 'grow' }, h('h1', { style: 'font-size:19px' }, u.nama), h('div', { class: 'muted small' }, raw((year === BASE_YEAR ? d.ahli.length + ' ' + t('ahli') + ' · ' : '') + d.sesi.length + ' ' + t('sesi direkod')))),
     h('a', { class: 'iconbtn', href: '#/unit/' + id, 'aria-label': 'Halaman unit', title: 'Halaman unit' }, ic('edit')));
   const seg = h('div', { class: 'seg', role: 'tablist' });
   const body = h('div');
@@ -515,6 +549,9 @@ async function unitPage(id) {
     body.replaceChildren(S.unitTab === 'hadir' ? attendance() : reports());
   };
   const attendance = () => {
+    if (year !== currentYear()) return h('div', { class: 'stack' },
+      d.sesi.length ? d.sesi.map(dt => h('button', { class: 'btn', onclick: () => { sessionStorage.setItem('ko.tarikh', dt); route(); } }, raw(fmtDate(dt)))) : emptyBox('Tiada rekod'),
+      d.hadir !== null ? h('p', { class: 'card' }, raw(fmtDate(d.tarikh) + ' · ' + d.hadir.length + ' ' + t('Hadir'))) : null);
     const count = h('span', { class: 'big' });
     const upd = () => { count.textContent = present.size + '/' + d.ahli.length; };
     upd();
@@ -881,7 +918,7 @@ let HARI = MONTHS[LANG].days;
 let BULAN_PENUH = MONTHS[LANG].long;
 const EV = { acara: ['Acara', 'var(--gold)'], aktiviti: ['Aktiviti', 'var(--ok)'], perjumpaan: ['Perjumpaan', 'var(--navy-ink)'] };
 async function takwim(bulan) {
-  bulan = /^20\d\d-\d\d$/.test(bulan || '') ? bulan : todayISO().slice(0, 7);
+  bulan = /^20\d\d-\d\d$/.test(bulan || '') ? bulan : scopeMonth();
   view.append(h('div', { class: 'muted small' }, 'Memuatkan…'));
   await getAwam().catch(() => null);
   let d = await api('takwim', { bulan });
@@ -947,6 +984,7 @@ async function kelas(kod) {
   if (!kod) return;
   sessionStorage.setItem('ko.kelasGuru', kod);
   out.append(h('div', { class: 'muted small', style: 'margin-top:12px' }, 'Memuatkan…'));
+  if (selectedYear() !== BASE_YEAR) return;
   const rows = await api('kelas', { kelasKod: kod });
   const q = h('input', { class: 'input', type: 'search', placeholder: 'Cari nama', 'aria-label': 'Cari murid' });
   const list = h('div', { class: 'list' });
@@ -1033,8 +1071,8 @@ async function opr(rid, from) {
   const appendix = h('input', { type: 'checkbox' });
   const ref = String(r.id || '').replace(/^A/, 'OPR-');
   const sections = [['Objektif', r.objektif], ['Pelaksanaan', r.catatan], ['Hasil', r.hasil]].filter(([, v]) => String(v || '').trim());
-  const photos = (r.gambar || []).map((src, i) => h('figure', {}, h('img', { src, alt: t('Foto aktiviti') + ' ' + (i + 1), loading: 'eager' })));
-  const meta = [['Unit', r.unit], ['Tarikh', fmtDate(r.tarikh)], ['Tempat', r.tempat || '—'], ['Peserta', r.peserta || '—']];
+  const photos = (r.gambar || []).slice(0, 4).map((src, i) => h('figure', {}, h('img', { src, alt: t('Foto aktiviti') + ' ' + (i + 1), loading: 'eager' })));
+  const meta = [['Unit', r.unit], ['Tarikh', fmtDate(r.tarikh)], ['Tempat', r.tempat || '—'], ['Peserta', r.peserta === 0 ? 0 : r.peserta || '—']];
   const paper = h('article', { class: 'opr' },
     h('header', { class: 'opr-brand' },
       h('img', { class: 'opr-crest', src: 'icons/school-crest.svg', alt: 'Lencana SMK Katholik' }),
@@ -1042,12 +1080,17 @@ async function opr(rid, from) {
       h('div', { class: 'opr-ref' }, h('small', {}, 'Rujukan laporan'), h('b', {}, raw(ref)))),
     h('div', { class: 'opr-title' }, h('p', {}, 'Laporan Satu Halaman (OPR)'), h('h1', {}, raw(r.tajuk)),
       h('span', { class: 'opr-state' }, approved ? 'Laporan disahkan' : 'Pratonton · Belum disahkan')),
-    h('dl', { class: 'meta' }, meta.map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, raw(v))))),
-    sections.length ? h('div', { class: 'opr-copy' }, sections.map(([k, v], i) => h('section', {},
-      h('h2', {}, h('span', { 'aria-hidden': 'true' }, raw(String(i + 1).padStart(2, '0'))), k), h('p', {}, raw(v))))) : null,
-    photos.length ? h('section', { class: 'opr-evidence' }, h('h2', {}, 'Bukti bergambar'), h('div', { class: 'pics n' + photos.length }, photos)) : null,
-    h('footer', {}, h('div', {}, h('small', {}, 'Disediakan oleh'), h('b', {}, raw(r.guru || '—'))),
-      h('div', {}, h('small', {}, 'Guru penasihat'), h('b', {}, raw((r.penasihat || []).join(', ') || '—')))),
+    h('div', { class: 'opr-grid' },
+      h('aside', { class: 'opr-rail' }, h('h2', {}, 'Butiran program'),
+        h('dl', {}, meta.map(([k, v]) => h('div', {}, h('dt', {}, k), h('dd', {}, raw(v)))))),
+      h('div', { class: 'opr-main' },
+        photos.length ? h('section', { class: 'opr-evidence' }, h('h2', {}, 'Gambar Aktiviti'), h('div', { class: 'pics n' + photos.length }, photos)) : null,
+        sections.length ? h('div', { class: 'opr-copy' }, sections.map(([k, v], i) => h('section', {},
+          h('h2', {}, h('span', { 'aria-hidden': 'true' }, raw(String(i + 1).padStart(2, '0'))), k), h('p', {}, raw(v))))) : null)),
+    h('footer', { class: 'opr-signoffs' },
+      [['Disediakan oleh', raw('Setiausaha' + (r.unit ? ' ' + r.unit : ''))],
+       ['Disemak oleh', 'Guru Penasihat'], ['Disahkan oleh', 'Penolong Kanan Kokurikulum']]
+        .map(([label, role]) => h('div', {}, h('small', {}, label), h('span', { 'aria-hidden': 'true' }), h('b', {}, role)))),
     r.kehadiran.length ? h('section', { class: 'appx' }, h('h2', {}, 'Lampiran kehadiran'),
       h('p', { class: 'opr-appx-summary' }, raw(fmtDate(r.tarikhHadir) + ' · ' + r.kehadiran.filter(k => k.hadir).length + '/' + r.kehadiran.length + ' ' + t('Hadir'))),
       h('ol', {}, r.kehadiran.map(k => h('li', { class: k.hadir ? '' : 'absent' }, h('span', {}, raw(k.nama)), h('span', {}, raw(k.kelas)), h('b', {}, k.hadir ? 'Hadir' : 'Tidak hadir'))))) : null);
