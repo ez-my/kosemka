@@ -1,7 +1,7 @@
 'use strict';
 /* KoSEMKA v2 · one small script, no framework. Screens: Utama, Murid, Guru (unit, laporan), Admin. */
 
-const VER = '2.8.3';
+const VER = '2.8.4';
 const BASE_YEAR = '2026';
 let yearOverride = '';
 const currentYear = () => todayISO().slice(0, 4);
@@ -1094,10 +1094,15 @@ async function unitAwam(id) {
     body.replaceChildren(
       section(1, 'Kehadiran & Laporan', h('a', { class: 'btn primary block', href: mine ? '#/u/' + id : '#/guru' },
         ic('guru'), mine ? 'Buka rekod unit' : 'Log masuk guru')),
-      section(2, 'Guru Penasihat', d.penasihat.length ? h('ul', { class: 'unit-advisers' },
-        d.penasihat.map(g => h('li', {}, h('span', { class: 'avatar initials', 'aria-hidden': 'true' }, initials(title(g.nama))),
-          h('div', {}, h('b', {}, raw(title(g.nama))), h('small', {}, g.peranan)))))
-        : h('p', { class: 'unit-message' }, 'Belum ada guru penasihat.')),
+      h('section', { class: 'unit-section', 'aria-labelledby': 'unit-section-2' },
+        h('details', { class: 'unit-adviser-disclosure', open: body.querySelector('.unit-adviser-disclosure')?.open === true },
+          h('summary', { class: 'unit-section-head' },
+            h('span', { 'aria-hidden': 'true' }, '02'), h('h2', { id: 'unit-section-2' }, 'Guru Penasihat'),
+            h('span', { class: 'unit-adviser-chevron', 'aria-hidden': 'true' }, ic('next'))),
+          d.penasihat.length ? h('ul', { class: 'unit-advisers' },
+            d.penasihat.map(g => h('li', {}, h('span', { class: 'avatar initials', 'aria-hidden': 'true' }, initials(title(g.nama))),
+              h('div', {}, h('b', {}, raw(title(g.nama))), h('small', {}, g.peranan)))))
+            : h('p', { class: 'unit-message' }, 'Belum ada guru penasihat.'))),
       section(3, 'Pengumuman Semasa', editing ? editor() : h('div', { class: 'unit-announcement' },
         h('p', {}, d.halaman.pengumuman ? raw(d.halaman.pengumuman) : 'Tiada pengumuman untuk tahun ini.'),
         notes.length ? h('details', { class: 'unit-notes' }, h('summary', {}, 'Maklumat unit'),

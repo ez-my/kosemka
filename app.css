@@ -501,6 +501,13 @@ textarea.input.short { min-height: 64px; }
 .unit-section-head h2{font-size:clamp(15px,3vw,18px);flex:1;margin:0}
 .unit-year{background:var(--sunk);padding:3px 7px;border-radius:4px;font-size:11px;font-weight:700}
 .unit-message{margin:0;color:var(--ink2);font-size:13px}
+/* Keep advisers one tap away without taking up space when folded. */
+.unit-adviser-disclosure > summary{cursor:pointer;min-height:44px;margin:0;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);list-style:none}
+.unit-adviser-disclosure > summary::-webkit-details-marker{display:none}
+.unit-adviser-disclosure > summary:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+.unit-adviser-disclosure[open] > summary{margin-bottom:8px}
+.unit-adviser-chevron{display:grid;place-items:center;flex:none}
+.unit-adviser-disclosure[open] .unit-adviser-chevron{transform:rotate(90deg)}
 .unit-advisers,.unit-org ul,.unit-roster ul{padding:0;margin:0;list-style:none}
 .unit-advisers{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:8px}
 .unit-advisers li{display:flex;gap:8px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px;min-width:0;overflow-wrap:anywhere}
