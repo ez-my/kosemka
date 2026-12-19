@@ -1,7 +1,7 @@
 'use strict';
 /* KoSEMKA v2 · one small script, no framework. Screens: Utama, Murid, Guru (unit, laporan), Admin. */
 
-const VER = '2.8.8';
+const VER = '2.8.9';
 const BASE_YEAR = '2026';
 let yearOverride = '';
 const currentYear = () => todayISO().slice(0, 4);
@@ -128,7 +128,7 @@ function signOut(quiet) {
 function isDark() { const t = localStorage.getItem('ko.tema'); return t ? t === 'gelap' : matchMedia('(prefers-color-scheme: dark)').matches; }
 function applyTheme() {
   document.documentElement.dataset.theme = isDark() ? 'dark' : 'light';
-  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = isDark() ? '#0f1320' : '#13295c';
+  const m = document.querySelector('meta[name=theme-color]'); if (m) m.content = isDark() ? '#080f1b' : '#13295c';
 }
 function setLang(l) {
   LANG = l === 'en' ? 'en' : 'ms';
@@ -275,7 +275,7 @@ async function home() {
   if (year !== selectedYear() || location.hash.replace(/^#\/?/, '') !== '') return;
   const total = Math.max(1, d.murid);
   const hero = h('section', { class: 'hero' + (S.art.hero ? '' : ' noart'), style: S.art.hero ? `background-image:url("${S.art.hero}")` : '' },
-    h('h1', { class: 'sr' }, 'Kokurikulum SMK Katholik'),
+    h('h1', { class: S.art.hero || ACARA.some(([,month]) => month.slice(0,4) === year) ? 'sr home-headline' : 'home-headline' }, 'Kokurikulum SMK Katholik'),
     h('div', { class: 'k' },
       h('div', {}, h('b', {}, d.roster === false ? '—' : d.murid), h('span', {}, 'murid')),
       h('div', {}, h('b', {}, d.unit), h('span', {}, 'unit')),
@@ -286,7 +286,7 @@ async function home() {
   if (ACARA.length) heroPhotos(hero);
   const act = (href, key, label, sub, icon) => h('a', { class: 'act' + (S.art[key] ? ' has-art' : ''), href, style: S.art[key] ? `background-image:url("${S.art[key]}")` : '' },
     h('span', { class: 'glyph' }, ic(icon)), h('b', {}, label), h('span', {}, sub));
-  const acts = h('div', { class: 'acts' },
+  const acts = h('div', { class: 'acts home-actions' },
     act('#/murid', 'murid', 'Murid', 'Semak PAJSK & unit', 'murid'),
     act('#/guru', 'guru', 'Guru', 'Kehadiran & laporan', 'guru'));
 

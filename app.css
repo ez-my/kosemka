@@ -575,3 +575,82 @@ textarea.input.short { min-height: 64px; }
   .home-unit-panel > .units{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 @media(prefers-reduced-motion:reduce){.home-unit-card{transition:none}}
+
+/* KoSEMKA evening palette. Gold is an action cue; individual unit badges
+   and chart series retain the existing semantic colours. */
+:root {
+  --signal: #eebc48; --signal-ink: #1e1607; --signal-deep: #775004;
+  --signal-wash: #fcf3d9; --signal-stroke: #a67c28;
+}
+[data-theme='dark'] {
+  --bg: #080f1b; --card: #111d2d; --sunk: #1a2a40;
+  --ink: #f6f7f9; --ink2: #c5cedb; --ink3: #aab7cb;
+  --line: #2a394e; --tabbar: #0b1423;
+  --gold: #ffcb57; --gold-ink: #f8d772;
+  --signal: #ffcd58; --signal-ink: #201707; --signal-deep: #ffcd58;
+  --signal-wash: #302713; --signal-stroke: #8d7134;
+}
+[data-theme='dark'] .top { border-bottom: 1px solid var(--line); }
+[data-theme='dark'] .btn.primary,
+[data-theme='dark'] .btn.gold { background: var(--signal); color: var(--signal-ink); border-color: var(--signal); }
+[data-theme='dark'] .tabs a[aria-current='page'] { color: var(--signal); }
+[data-theme='dark'] .tabs { backdrop-filter:none; -webkit-backdrop-filter:none; }
+.home-unit-cards { gap: clamp(6px, 1.6vw, 14px); }
+.home-unit-card {
+  --category-ink: var(--signal-deep); --category-bg: var(--signal-wash);
+  background: var(--card); padding-top: 11px;
+}
+[data-theme='dark'] .home-unit-card { background: #132032; border-color: #665637; }
+.home-unit-card[aria-expanded='true'] { background: var(--signal-wash); border-color: var(--signal-stroke); }
+[data-theme='dark'] .home-unit-card[aria-expanded='true'] { background: #262416; border-color: var(--signal); }
+.home-unit-card b { overflow-wrap: normal; }
+.home-unit-icon { background: var(--signal); color: var(--signal-ink); }
+.home-unit-arrow { min-height: 23px; background: transparent; color: var(--signal-deep); border-top: 1px solid var(--line); border-radius: 0; }
+.home-unit-card[aria-expanded='true'] .home-unit-arrow { border-color: var(--signal-stroke); }
+@media (hover:hover) { [data-theme='dark'] .home-unit-card:hover { border-color: var(--signal); } }
+@media(max-width:360px){.home-unit-card b{font-size:10.5px}.home-unit-card{padding-inline:2px}}
+[data-theme='dark'] .hero.noart:not(.evhero) {
+  margin-top: 10px; background-color:#11223a;
+  background-image:linear-gradient(110deg,#101d2e 24%,#172d48 100%);
+  border:1px solid #34445b; border-bottom:2px solid #c99938;
+}
+[data-theme='dark'] .hero.noart:not(.evhero)::before { background:none; }
+.hero .home-headline:not(.sr) { margin-bottom:12px;font-size:clamp(20px,5vw,30px);max-width:70%; }
+.hero.noart:not(.evhero)::after{opacity:.29;right:6px;top:4px;width:137px;height:137px}
+.home-actions .act { justify-content:center; padding:12px 40px 12px 12px; min-height:76px; }
+.home-actions .act .glyph { top:50%;right:8px;transform:translateY(-50%);width:30px;height:30px;border-radius:8px;color:var(--signal-deep);background:var(--signal-wash); }
+.home-actions .act .glyph .i{width:17px;height:17px}
+.home-actions .act.has-art{padding-right:48px}
+
+/* Gradients stay on the home feature panels; navigation and form controls
+   remain solid. Neutral text sits on the darkest part of each panel. */
+[data-theme='dark'] .hero.noart:not(.evhero) {
+  background-image:
+    radial-gradient(ellipse at 96% 7%,rgba(255,205,88,.18),transparent 54%),
+    linear-gradient(115deg,#0d192b 8%,#172e4c 63%,#284563 100%);
+}
+[data-theme='dark'] .home-unit-card {
+  background-image:
+    radial-gradient(ellipse 105% 64% at 50% 0%,rgba(255,202,80,.16),transparent 100%),
+    linear-gradient(155deg,#142338,#101b2c 65%,#0c1524);
+}
+[data-theme='dark'] .home-unit-card[aria-expanded='true'] {
+  background-image:
+    radial-gradient(ellipse 110% 72% at 50% 0%,rgba(255,205,88,.21),transparent 100%),
+    linear-gradient(155deg,#211f1b,#132137 70%,#0c1524);
+}
+[data-theme='dark'] .home-unit-icon { background:linear-gradient(145deg,#ffe291 0%,#ffcb55 52%,#e4a941 100%); }
+
+/* A soft wash behind the panels, fading to the base colour on long pages. */
+[data-theme='dark'] body {
+  background-color: var(--bg);
+  background-image:
+    radial-gradient(ellipse 75% 410px at 100% 410px, rgba(211,154,43,.09), transparent 84%),
+    radial-gradient(ellipse 78% 490px at 0 180px, rgba(42,87,151,.22), transparent 84%),
+    linear-gradient(163deg, #0f1c30 0%, #0d1727 50%, #080f1b 100%);
+  background-repeat: no-repeat;
+  background-size: 100% 920px;
+}
+@media print {
+  [data-theme='dark'] body { background-image:none; }
+}
