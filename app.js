@@ -1,7 +1,7 @@
 'use strict';
 /* KoSEMKA v2 · one small script, no framework. Screens: Utama, Murid, Guru (unit, laporan), Admin. */
 
-const VER = '2.8.11';
+const VER = '2.8.12';
 const BASE_YEAR = '2026';
 let yearOverride = '';
 const currentYear = () => todayISO().slice(0, 4);
@@ -267,43 +267,19 @@ function heroPhotos(hero) {
   start();
 }
 
-const JENIS = [['sukan', 'Sukan'], ['kelab', 'Kelab'], ['beruniform', 'Beruniform'], ['rumah', 'Rumah']];
-async function home() {
-  view.append(h('div', { class: 'muted small' }, 'Memuatkan…'));
-  const year = selectedYear();
-  const d = await getAwam();
-  if (year !== selectedYear() || location.hash.replace(/^#\/?/, '') !== '') return;
-  const total = Math.max(1, d.murid);
-  const hero = h('section', { class: 'hero' + (S.art.hero ? '' : ' noart'), style: S.art.hero ? `background-image:url("${S.art.hero}")` : '' },
-    h('h1', { class: S.art.hero || ACARA.some(([,month]) => month.slice(0,4) === year) ? 'sr home-headline' : 'home-headline' }, 'Kokurikulum SMK Katholik'),
-    h('div', { class: 'k' },
-      h('div', {}, h('b', {}, d.roster === false ? '—' : d.murid), h('span', {}, 'murid')),
-      h('div', {}, h('b', {}, d.unit), h('span', {}, 'unit')),
-      h('div', {}, h('b', {}, d.aktiviti), h('span', {}, LANG === 'en' && d.aktiviti === 1 ? raw('activity') : 'aktiviti'))),
-    h('div', { class: 'gradebar', role: 'img', 'aria-label': `Gred PAJSK: A ${d.gred.A}, B ${d.gred.B}, C ${d.gred.C}` },
-      ['A', 'B', 'C', 'D', 'E'].filter(g => d.gred[g]).map((g, i) => h('i', { style: `width:${100 * d.gred[g] / total}%;background:${['#e3a82f', '#f3d58d', '#fff3', '#fff2', '#fff1'][i]}` }))),
-    h('div', { class: 'gradelab' }, ['A', 'B', 'C'].filter(g => d.gred[g]).map(g => h('span', {}, 'Gred ' + g + ' · ' + d.gred[g]))));
-  if (ACARA.length) heroPhotos(hero);
-  const act = (href, key, label, sub, icon) => h('a', { class: 'act' + (S.art[key] ? ' has-art' : ''), href, style: S.art[key] ? `background-image:url("${S.art[key]}")` : '' },
-    h('span', { class: 'glyph' }, ic(icon)), h('b', {}, label), h('span', {}, sub));
-  const acts = h('div', { class: 'acts home-actions' },
-    act('#/murid', 'murid', 'Murid', 'Semak PAJSK & unit', 'murid'),
-    act('#/guru', 'guru', 'Guru', 'Kehadiran & laporan', 'guru'));
-
+function categoryCards(allUnits, renderTiles, prefix, showEmpty = false) {
   const categories = [['rumah', 'Rumah Sukan', 'houseFlag'], ['sukan', 'Sukan & Permainan', 'sportsBall'],
     ['kelab', 'Kelab & Persatuan', 'clubGroup'], ['beruniform', 'Badan Beruniform', 'uniform']];
   const cards = h('div', { class: 'home-unit-cards' });
   const unitGroups = h('div', { class: 'home-unit-groups' }, cards);
   let openCategory = null;
   for (const [key, label, icon] of categories) {
-    const units = d.units.filter(u => u.jenis === key);
-    const cardId = 'home-category-' + key, panelId = cardId + '-units';
+    const units = allUnits.filter(u => u.jenis === key);
+    if (!units.length && !showEmpty) continue;
+    const cardId = prefix + '-category-' + key, panelId = cardId + '-units';
     const panel = h('div', { id: panelId, class: 'home-unit-panel cat-' + key, hidden: true, role: 'region', 'aria-labelledby': cardId + '-label' },
       h('h3', { class: 'home-unit-panel-title' }, label),
-      units.length ? h('div', { class: 'units' }, units.map(u =>
-        h('a', { class: 'unit', href: '#/unit/' + u.id, title: u.nama }, unitIcon(u),
-          h('span', { class: 'nm' }, shortName(u.nama)),
-          h('span', { class: 'ct' }, d.roster === false ? '' : u.ahli ? u.ahli + ' ahli' : ''))))
+      units.length ? renderTiles(units)
         : h('p', { class: 'unit-message' }, 'Tiada unit dalam kategori ini.'));
     const card = h('button', { type: 'button', class: 'home-unit-card cat-' + key,
       'aria-expanded': 'false', 'aria-controls': panelId },
@@ -327,6 +303,36 @@ async function home() {
     cards.append(card);
     unitGroups.append(panel);
   }
+  return unitGroups;
+}
+
+const JENIS = [['sukan', 'Sukan'], ['kelab', 'Kelab'], ['beruniform', 'Beruniform'], ['rumah', 'Rumah']];
+async function home() {
+  view.append(h('div', { class: 'muted small' }, 'Memuatkan…'));
+  const year = selectedYear();
+  const d = await getAwam();
+  if (year !== selectedYear() || location.hash.replace(/^#\/?/, '') !== '') return;
+  const total = Math.max(1, d.murid);
+  const hero = h('section', { class: 'hero' + (S.art.hero ? '' : ' noart'), style: S.art.hero ? `background-image:url("${S.art.hero}")` : '' },
+    h('h1', { class: S.art.hero || ACARA.some(([,month]) => month.slice(0,4) === year) ? 'sr home-headline' : 'home-headline' }, 'Kokurikulum SMK Katholik'),
+    h('div', { class: 'k' },
+      h('div', {}, h('b', {}, d.roster === false ? '—' : d.murid), h('span', {}, 'murid')),
+      h('div', {}, h('b', {}, d.unit), h('span', {}, 'unit')),
+      h('div', {}, h('b', {}, d.aktiviti), h('span', {}, LANG === 'en' && d.aktiviti === 1 ? raw('activity') : 'aktiviti'))),
+    h('div', { class: 'gradebar', role: 'img', 'aria-label': `Gred PAJSK: A ${d.gred.A}, B ${d.gred.B}, C ${d.gred.C}` },
+      ['A', 'B', 'C', 'D', 'E'].filter(g => d.gred[g]).map((g, i) => h('i', { style: `width:${100 * d.gred[g] / total}%;background:${['#e3a82f', '#f3d58d', '#fff3', '#fff2', '#fff1'][i]}` }))),
+    h('div', { class: 'gradelab' }, ['A', 'B', 'C'].filter(g => d.gred[g]).map(g => h('span', {}, 'Gred ' + g + ' · ' + d.gred[g]))));
+  if (ACARA.length) heroPhotos(hero);
+  const act = (href, key, label, sub, icon) => h('a', { class: 'act' + (S.art[key] ? ' has-art' : ''), href, style: S.art[key] ? `background-image:url("${S.art[key]}")` : '' },
+    h('span', { class: 'glyph' }, ic(icon)), h('b', {}, label), h('span', {}, sub));
+  const acts = h('div', { class: 'acts home-actions' },
+    act('#/murid', 'murid', 'Murid', 'Semak PAJSK & unit', 'murid'),
+    act('#/guru', 'guru', 'Guru', 'Kehadiran & laporan', 'guru'));
+
+  const unitGroups = categoryCards(d.units, units => h('div', { class: 'units' }, units.map(u =>
+    h('a', { class: 'unit', href: '#/unit/' + u.id, title: u.nama }, unitIcon(u),
+      h('span', { class: 'nm' }, shortName(u.nama)),
+      h('span', { class: 'ct' }, d.roster === false ? '' : u.ahli ? u.ahli + ' ahli' : '')))), 'home', true);
 
   const gal = d.galeri.length
     ? h('div', { class: 'gallery' }, d.galeri.map(g => h('figure', { class: 'shot', style: 'margin:0' },
@@ -514,10 +520,13 @@ async function guru() {
   if (p.admin) {
     box.append(h('a', { class: 'card row', href: '#/admin', style: 'text-decoration:none' }, h('span', { class: 'uicon sm t-kelab' }, ic('admin')),
       h('div', { class: 'grow' }, h('b', {}, 'Panel admin'), h('div', { class: 'muted small' }, 'Semak laporan, statistik, tanya AI')), h('span', { class: 'pill warn', id: 'pendPill', hidden: true })));
-    JENIS.forEach(([k, label]) => { const l = p.unit.filter(u => u.jenis === k); if (l.length) box.append(h('section', {}, h('div', { class: 'sec-h' }, h('h2', {}, label)), tiles(l))); });
-  } else {
-    box.append(h('section', {}, h('div', { class: 'sec-h' }, h('h2', {}, 'Unit saya')), p.unit.length ? tiles(p.unit) : h('div', { class: 'note-box' }, 'Tiada unit didaftarkan untuk anda. Hubungi admin.')));
   }
+  const units = p.unit || [];
+  const other = units.filter(u => !JENIS.some(([key]) => key === u.jenis));
+  if (units.length) box.append(h('section', { class: 'stack' },
+    h('div', { class: 'sec-h' }, h('h2', {}, 'Unit saya')),
+    categoryCards(units, tiles, 'guru'), other.length ? tiles(other) : null));
+  else box.append(h('p', { class: 'note-box' }, 'Tiada unit didaftarkan untuk anda. Hubungi admin.'));
   api('saya').then(me => {
     saveSession({ s: S.sess.s, profil: Object.assign({}, me, { gambar: p.gambar }) });
     S.pending = p.admin ? me.menunggu : 0; drawChrome();
