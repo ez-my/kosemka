@@ -544,14 +544,16 @@ textarea.input.short { min-height: 64px; }
 .att-groups + .sticky-save { flex-wrap: wrap; }
 .att-unit-actions { padding: 0 0 10px; }
 
-/* Homepage unit links and adviser controls remain separate tap targets. */
-.home-unit-card{min-width:0;align-self:start;overflow-wrap:anywhere;border:1px solid var(--line);border-radius:var(--r-m);background:var(--card)}
-.home-unit-card > .unit{border:0;border-radius:var(--r-m) var(--r-m) 0 0}
-.home-unit-advisers > summary{display:flex;align-items:center;justify-content:space-between;gap:3px;min-height:44px;padding:4px 6px;border-top:1px solid var(--line);font-size:11px;font-weight:600;line-height:1.15;cursor:pointer;list-style:none}
-.home-unit-advisers > summary::-webkit-details-marker{display:none}
-.home-unit-advisers > summary:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
-.home-unit-advisers[open] .unit-adviser-chevron{transform:rotate(90deg)}
-.home-unit-adviser-result{padding:0 6px 7px;font-size:11px}
-.home-unit-adviser-result ul{list-style:none;padding:0;margin:0;display:grid;gap:6px}
-.home-unit-adviser-result b,.home-unit-adviser-result small{display:block}
-.home-unit-adviser-result small{color:var(--ink2)}
+/* Homepage: each category reveals only its own units. */
+.home-unit-groups{display:grid;gap:7px}
+.home-unit-group{min-width:0;border:1px solid var(--line);border-radius:var(--r-m);background:var(--card)}
+.home-unit-group > summary{display:flex;align-items:center;gap:10px;min-height:44px;padding:8px 12px;cursor:pointer;list-style:none}
+.home-unit-group > summary::-webkit-details-marker{display:none}
+.home-unit-group > summary:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
+.home-unit-group > summary b{flex:1;min-width:0}
+.home-unit-count{font-size:12px;color:var(--ink2);font-variant-numeric:tabular-nums}
+.home-unit-arrow{display:grid;place-items:center;flex:none}
+.home-unit-group[open] .home-unit-arrow{transform:rotate(90deg)}
+.home-unit-group > .units{margin:0;padding:8px;border-top:1px solid var(--line);grid-template-columns:repeat(4,minmax(0,1fr))}
+.home-unit-group > .unit-message{margin:0;padding:8px 12px}
+@media(max-width:420px){.home-unit-group > .units{grid-template-columns:repeat(3,minmax(0,1fr))}}

@@ -7,6 +7,12 @@
 let LANG = localStorage.getItem('ko.bahasa') === 'en' ? 'en' : 'ms';
 
 const EN = {
+  "Rumah Sukan": "Sports Houses",
+  "Sukan & Permainan": "Sports & Games",
+  "Kelab & Persatuan": "Clubs & Societies",
+  "Badan Beruniform": "Uniformed Bodies",
+  "Tiada unit dalam kategori ini.": "No units in this category.",
+
   "Penolong Kanan Kokurikulum": "Senior Assistant for Co-curricular Affairs",
   "Disahkan oleh": "Approved by",
   "Guru Pengiring": "Accompanying Teacher",
