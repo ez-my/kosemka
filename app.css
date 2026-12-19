@@ -543,3 +543,15 @@ textarea.input.short { min-height: 64px; }
 .att-form .who .t, .att-form .who .s { display: block; overflow-wrap: anywhere; }
 .att-groups + .sticky-save { flex-wrap: wrap; }
 .att-unit-actions { padding: 0 0 10px; }
+
+/* Homepage unit links and adviser controls remain separate tap targets. */
+.home-unit-card{min-width:0;align-self:start;overflow-wrap:anywhere;border:1px solid var(--line);border-radius:var(--r-m);background:var(--card)}
+.home-unit-card > .unit{border:0;border-radius:var(--r-m) var(--r-m) 0 0}
+.home-unit-advisers > summary{display:flex;align-items:center;justify-content:space-between;gap:3px;min-height:44px;padding:4px 6px;border-top:1px solid var(--line);font-size:11px;font-weight:600;line-height:1.15;cursor:pointer;list-style:none}
+.home-unit-advisers > summary::-webkit-details-marker{display:none}
+.home-unit-advisers > summary:focus-visible{outline:2px solid currentColor;outline-offset:-2px}
+.home-unit-advisers[open] .unit-adviser-chevron{transform:rotate(90deg)}
+.home-unit-adviser-result{padding:0 6px 7px;font-size:11px}
+.home-unit-adviser-result ul{list-style:none;padding:0;margin:0;display:grid;gap:6px}
+.home-unit-adviser-result b,.home-unit-adviser-result small{display:block}
+.home-unit-adviser-result small{color:var(--ink2)}

@@ -1,7 +1,7 @@
 'use strict';
 /* KoSEMKA v2 · one small script, no framework. Screens: Utama, Murid, Guru (unit, laporan), Admin. */
 
-const VER = '2.8.4';
+const VER = '2.8.5';
 const BASE_YEAR = '2026';
 let yearOverride = '';
 const currentYear = () => todayISO().slice(0, 4);
@@ -264,6 +264,34 @@ function heroPhotos(hero) {
 }
 
 const JENIS = [['sukan', 'Sukan'], ['kelab', 'Kelab'], ['beruniform', 'Beruniform'], ['rumah', 'Rumah']];
+function homeUnitAdvisers(unit, year, cache) {
+  const result = h('div', { class: 'home-unit-adviser-result', 'aria-live': 'polite' });
+  const label = t('Guru Penasihat') + ': ' + unit.nama;
+  const disclosure = h('details', { class: 'home-unit-advisers' },
+    h('summary', { 'aria-label': label }, h('span', {}, 'Guru Penasihat'),
+      h('span', { class: 'unit-adviser-chevron', 'aria-hidden': 'true' }, ic('next'))), result);
+  let loaded = false, loading = false;
+  const load = async () => {
+    if (!disclosure.open || loaded || loading) return;
+    loading = true;
+    result.replaceChildren(h('p', { class: 'unit-message' }, 'Memuatkan…'));
+    try {
+      if (!cache.has(unit.id)) cache.set(unit.id, api('unitAwam', { unitId: unit.id, tahun: year })
+        .then(data => data.penasihat).catch(error => { cache.delete(unit.id); throw error; }));
+      const advisers = await cache.get(unit.id);
+      if (!disclosure.isConnected || year !== selectedYear()) return;
+      result.replaceChildren(advisers.length ? h('ul', {}, advisers.map(g =>
+        h('li', {}, h('b', {}, raw(title(g.nama))), h('small', {}, g.peranan))))
+        : h('p', { class: 'unit-message' }, 'Belum ada guru penasihat.'));
+      loaded = true;
+    } catch {
+      if (disclosure.isConnected) result.replaceChildren(h('button', { class: 'btn sm', type: 'button', onclick: load }, 'Cuba lagi'));
+    } finally { loading = false; }
+  };
+  disclosure.addEventListener('toggle', load);
+  return disclosure;
+}
+
 async function home() {
   view.append(h('div', { class: 'muted small' }, 'Memuatkan…'));
   const year = selectedYear();
@@ -289,12 +317,15 @@ async function home() {
   let jenis = sessionStorage.getItem('ko.jenis') || 'rumah';
   const HOME_JENIS = [...JENIS.filter(([k]) => k === 'rumah'), ...JENIS.filter(([k]) => k !== 'rumah')];
   const grid = h('div', { class: 'units' });
+  const adviserCache = new Map();
   const chips = h('div', { class: 'chips fit', role: 'toolbar', 'aria-label': 'Jenis unit' });
   const drawUnits = () => {
     chips.replaceChildren(...HOME_JENIS.map(([k, label]) => h('button', { class: 'chip', 'aria-pressed': String(k === jenis), onclick: () => { jenis = k; sessionStorage.setItem('ko.jenis', k); drawUnits(); } },
       label, h('span', { class: 'n' }, d.units.filter(u => u.jenis === k).length))));
-    grid.replaceChildren(...d.units.filter(u => u.jenis === jenis).map(u => h('a', { class: 'unit', href: '#/unit/' + u.id, title: u.nama },
-      unitIcon(u), h('span', { class: 'nm' }, shortName(u.nama)), h('span', { class: 'ct' }, u.jenis === 'rumah' && !u.ahli ? 'Rumah sukan' : d.roster === false ? '' : u.ahli + ' ahli'))));
+    grid.replaceChildren(...d.units.filter(u => u.jenis === jenis).map(u => h('article', { class: 'home-unit-card' },
+      h('a', { class: 'unit', href: '#/unit/' + u.id, title: u.nama }, unitIcon(u),
+        h('span', { class: 'nm' }, shortName(u.nama)), h('span', { class: 'ct' }, u.jenis === 'rumah' && !u.ahli ? 'Rumah sukan' : d.roster === false ? '' : u.ahli + ' ahli')),
+      homeUnitAdvisers(u, year, adviserCache))));
   };
   drawUnits();
 
