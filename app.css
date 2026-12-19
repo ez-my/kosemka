@@ -508,12 +508,12 @@ textarea.input.short { min-height: 64px; }
 .unit-adviser-disclosure[open] > summary{margin-bottom:8px}
 .unit-adviser-chevron{display:grid;place-items:center;flex:none}
 .unit-adviser-disclosure[open] .unit-adviser-chevron{transform:rotate(90deg)}
-.unit-advisers,.unit-org ul,.unit-roster ul{padding:0;margin:0;list-style:none}
+.unit-advisers,.unit-committee,.unit-roster ul{padding:0;margin:0;list-style:none}
 .unit-advisers{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:8px}
 .unit-advisers li{display:flex;gap:8px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px;min-width:0;overflow-wrap:anywhere}
 .unit-advisers .avatar{flex:none;width:32px;height:32px;font-size:11px}
-.unit-advisers b,.unit-advisers small,.unit-org small,.unit-org b{display:block}
-.unit-advisers small,.unit-org small,.unit-photo-title small{color:var(--ink2);font-size:11px}
+.unit-advisers b,.unit-advisers small{display:block}
+.unit-advisers small,.unit-photo-title small{color:var(--ink2);font-size:11px}
 .unit-announcement{padding:9px 12px;border-left:3px solid var(--gold);background:var(--card);overflow-wrap:anywhere}
 .unit-announcement p{margin:0;white-space:pre-wrap}.unit-notes{margin-top:7px}.unit-notes summary,.unit-roster summary{cursor:pointer}
 .unit-notes div{margin-top:7px}
@@ -524,16 +524,15 @@ textarea.input.short { min-height: 64px; }
 .unit-gallery-grid figure{margin:0;background:var(--sunk);overflow:hidden}
 .unit-gallery-grid img{display:block;width:100%;aspect-ratio:4/3;object-fit:contain}
 .unit-photo-fallback{display:grid;place-items:center;min-height:70px;padding:4px;text-align:center;font-size:12px}
-.unit-org{display:grid;gap:16px;padding:12px;background:var(--sunk);border-radius:8px}
-.unit-org ul{display:flex;flex-wrap:wrap;justify-content:center;gap:6px;position:relative}
-.unit-org ul+ul::before{content:'';height:12px;width:1px;background:var(--ink3);position:absolute;bottom:calc(100% + 2px);left:50%}
-.unit-org li{background:var(--card);border:1px solid var(--line);border-top:2px solid var(--ink3);padding:6px 10px;text-align:center;min-width:min(132px,100%);max-width:100%;overflow-wrap:anywhere}
-.unit-org ul:first-child li{border-top-color:var(--gold)}
+.unit-committee{border:1px solid var(--line);border-radius:8px;background:var(--card);overflow:hidden}
+.unit-committee li{padding:8px 11px;overflow-wrap:anywhere}
+.unit-committee li+li{border-top:1px solid var(--line)}
+.unit-committee li b{color:var(--ink2)}
 .unit-roster{display:grid;gap:5px}.unit-roster details{border:1px solid var(--line);border-radius:7px;background:var(--card)}
 .unit-roster summary{padding:8px 10px;font-weight:700}.unit-roster-count{float:right;font-size:12px;color:var(--ink2)}
 .unit-roster li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 10px;padding:6px 10px;border-top:1px solid var(--line);overflow-wrap:anywhere;font-size:12px}.unit-roster li span{color:var(--ink2)}
 .scope-select{background:var(--card)}
-@media (max-width:440px){.unit-section-head>.btn{padding-inline:8px;font-size:12px}.unit-advisers{grid-template-columns:1fr}.unit-org li{min-width:min(108px,100%)}}
+@media (max-width:440px){.unit-section-head>.btn{padding-inline:8px;font-size:12px}.unit-advisers{grid-template-columns:1fr}}
 
 /* The same per-form checklist is used by every unit. */
 .att-sum { flex-wrap: wrap; }
