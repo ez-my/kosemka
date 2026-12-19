@@ -1,7 +1,7 @@
 'use strict';
 /* KoSEMKA v2 · one small script, no framework. Screens: Utama, Murid, Guru (unit, laporan), Admin. */
 
-const VER = '2.8.13';
+const VER = '2.8.14';
 const BASE_YEAR = '2026';
 let yearOverride = '';
 const currentYear = () => todayISO().slice(0, 4);
@@ -1068,20 +1068,44 @@ function adminAsk(body) {
 
 /* ---------- Public unit page: advisers, notes, approved activities ---------- */
 const PAGE_LABEL = [['pengumuman', 'Pengumuman Semasa'], ['ajk', 'Senarai AJK'], ['info', 'Maklumat unit'], ['aktiviti', 'Aktiviti mingguan']];
-function unitCommittee(text) {
+const ADVISER_COMMITTEE_ROLES = {
+  'ketua guru penasihat': 'Ketua',
+  'guru penasihat (k)': 'Ketua',
+  'penolong guru penasihat': 'Penolong',
+  'guru penasihat (p)': 'Penolong',
+  'guru penasihat': 'Penasihat',
+};
+const ADVISER_COMMITTEE_LABELS = {
+  Ketua: { ms: 'Guru Penasihat (K)', en: 'Lead Teacher Adviser' },
+  Penolong: { ms: 'Guru Penasihat (P)', en: 'Assistant Teacher Adviser' },
+  Penasihat: { ms: 'Guru Penasihat', en: 'Teacher Adviser' },
+};
+function unitCommittee(text, advisers) {
+  const nameKey = name => String(name || '').normalize('NFKC').trim().toLowerCase().replace(/\s+/g, ' ');
+  const rolesByName = new Map();
+  for (const g of advisers || []) {
+    const k = nameKey(g.nama);
+    if (!k) continue;
+    const role = rolesByName.has(k) && rolesByName.get(k) !== g.peranan ? null : g.peranan;
+    rolesByName.set(k, role);
+  }
   const rows = String(text || '').split(/\r?\n/).map(line => line.trim()).filter(Boolean).map(line => {
     const at = line.indexOf(':');
     const role = at > 0 ? line.slice(0, at).trim() : 'AJK';
     const name = at > 0 ? line.slice(at + 1).trim() : line;
     const key = role.toLowerCase().replace(/\s+/g, ' ');
-    const rank = /^(pengerusi|presiden|kapten|ketua)(?:$| )/.test(key) ? 0
+    const adviserRole = key === 'guru penasihat' ? rolesByName.get(nameKey(name)) || 'Penasihat'
+      : ADVISER_COMMITTEE_ROLES[key];
+    const adviserLabel = Object.hasOwn(ADVISER_COMMITTEE_LABELS, adviserRole) ? ADVISER_COMMITTEE_LABELS[adviserRole] : null;
+    const rank = adviserRole === 'Ketua' ? 0 : adviserRole === 'Penolong' ? 1
+      : /^(pengerusi|presiden|kapten|ketua)(?:$| )/.test(key) ? 0
       : /^(naib|timbalan)\b/.test(key) || /^penolong (pengerusi|ketua|kapten)$/.test(key) ? 1
       : /^setiausaha\b/.test(key) ? 2 : /^penolong setiausaha\b/.test(key) ? 3
       : /^bendahari\b/.test(key) ? 4 : /^penolong bendahari\b/.test(key) ? 5 : 6;
-    return { role, name, rank };
+    return { role, name, rank, adviserLabel };
   }).filter(x => x.name).sort((a, b) => a.rank - b.rank);
-  return rows.length ? h('ul', { class: 'unit-committee' }, rows.map(({ role, name }) =>
-    h('li', {}, h('b', {}, raw(t(role) + ':')), ' ', raw(name))))
+  return rows.length ? h('ul', { class: 'unit-committee' }, rows.map(({ role, name, adviserLabel }) =>
+    h('li', {}, h('b', {}, raw((adviserLabel ? adviserLabel[LANG] : t(role)) + ':')), ' ', raw(name))))
     : h('p', { class: 'unit-message' }, 'Senarai AJK belum diisi untuk tahun ini.');
 }
 
@@ -1178,7 +1202,7 @@ async function unitAwam(id) {
           h('summary', { class: 'unit-section-head' },
             h('span', { 'aria-hidden': 'true' }, '05'), h('h2', { id: 'unit-section-5' }, 'Senarai AJK'),
             h('span', { class: 'unit-year' }, raw(year)), h('span', { class: 'unit-adviser-chevron', 'aria-hidden': 'true' }, ic('next'))),
-          mine ? staff ? unitCommittee(staff.ajk || staff.ahli.filter(m => m.jawatan && !/^ahli(?: biasa)?$/i.test(String(m.jawatan).trim())).map(m => m.jawatan + ': ' + m.nama).join('\n')) : staffState()
+          mine ? staff ? unitCommittee(staff.ajk || staff.ahli.filter(m => m.jawatan && !/^ahli(?: biasa)?$/i.test(String(m.jawatan).trim())).map(m => m.jawatan + ': ' + m.nama).join('\n'), year === BASE_YEAR ? d.penasihat : []) : staffState()
             : h('p', { class: 'unit-message' }, 'Senarai AJK untuk guru penasihat dan admin sahaja.'))),
       section(6, !mine && Array.isArray(d.namaAhliAwam) ? 'Senarai Ahli Kelab' : 'Senarai Ahli Mengikut Tingkatan', roster(), h('span', { class: 'unit-year' }, raw(year))));
   };
