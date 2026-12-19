@@ -12,9 +12,17 @@
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
   :root { --ink: #161b2b; --ink2: #4a5168; --line: rgba(22, 27, 43, .1); --bg: #f6f5f1; --card: #fff; --navy: #13295c; }
-  @media (prefers-color-scheme: dark) { :root { --ink: #eef0f6; --ink2: #a3a9bb; --line: rgba(238, 240, 246, .1); --bg: #0f1320; --card: #171c2c; --navy: #a9c1ff; } }
+  @media (prefers-color-scheme: dark) {
+    :root { color-scheme: dark; --ink: #f6f7f9; --ink2: #c5cedb; --line: #2a394e; --bg: #080f1b; --card: #111d2d; --navy: #ffcd58; }
+    body { min-height: 100vh;
+      background-image: radial-gradient(ellipse 75% 410px at 100% 410px, rgba(211,154,43,.09), transparent 84%),
+        radial-gradient(ellipse 78% 490px at 0 180px, rgba(42,87,151,.22), transparent 84%),
+        linear-gradient(163deg, #0f1c30 0%, #0d1727 50%, #080f1b 100%);
+      background-repeat: no-repeat; background-size: 100% 920px;
+    }
+  }
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--ink); font: 400 15px/1.6 'Instrument Sans', ui-sans-serif, system-ui, sans-serif; }
+  body { margin: 0; background-color: var(--bg); color: var(--ink); font: 400 15px/1.6 'Instrument Sans', ui-sans-serif, system-ui, sans-serif; }
   main { max-width: 640px; margin: 0 auto; padding: 24px 20px 48px; }
   header { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; }
   header img { width: 40px; height: 40px; border-radius: 10px; }
