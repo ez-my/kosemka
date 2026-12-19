@@ -1,14 +1,14 @@
 'use strict';
 /* KoSEMKA v2 · one small script, no framework. Screens: Utama, Murid, Guru (unit, laporan), Admin. */
 
-const VER = '2.8.10';
+const VER = '2.8.11';
 const BASE_YEAR = '2026';
 let yearOverride = '';
 const currentYear = () => todayISO().slice(0, 4);
 const selectedYear = () => yearOverride || currentYear();
 const $ = (s, r = document) => r.querySelector(s);
 const view = $('#view');
-const S = { cfg: null, art: {}, awam: null, sess: null, gis: false, install: null, unitTab: 'hadir', adminTab: 'semak', unitCache: {}, hadirLink: null };
+const S = { cfg: null, art: {}, awam: null, sess: null, gis: false, install: null, adminTab: 'semak', unitCache: {} };
 
 /* ---------- tiny helpers ---------- */
 // Optional sections are passed as null/false; skip them instead of printing "null".
@@ -163,7 +163,7 @@ function drawChrome() {
       h('option', { value: y, selected: y === selected }, raw(y + (y === currentYear() ? (LANG === 'en' ? ' · Current' : ' · Semasa') : '')))));
   select.onchange = () => {
     yearOverride = select.value === currentYear() ? '' : select.value;
-    S.awam = null; S.unitCache = {}; S.hadirLink = null;
+    S.awam = null; S.unitCache = {};
     if (route === 'takwim' && location.hash !== '#/takwim/' + scopeMonth()) location.hash = '#/takwim/' + scopeMonth();
     else { if (route === 'u') S.unitTab = 'lapor'; renderRoute(); }
   };
@@ -567,28 +567,45 @@ async function unitPage(id) {
   if (selectedYear() !== year) return;
   S.unitCache[id] = d;
   const u = d.unit;
-  const memberIds = new Set(d.ahli.map(a => a.id));
-  const present = new Set((d.hadir || []).filter(id => memberIds.has(id)));
-  let savedCount = d.hadir === null ? null : present.size;
-  let dirty = false;
   const head = h('div', { class: 'uhead' }, h('a', { class: 'iconbtn', href: '#/guru', 'aria-label': 'Kembali' }, ic('back')), unitIcon(u),
     h('div', { class: 'grow' }, h('h1', { style: 'font-size:19px' }, u.nama), h('div', { class: 'muted small' }, raw((year === BASE_YEAR ? d.ahli.length + ' ' + t('ahli') + ' · ' : '') + d.sesi.length + ' ' + t('sesi direkod')))),
     h('a', { class: 'iconbtn', href: '#/unit/' + id, 'aria-label': 'Halaman unit', title: 'Halaman unit' }, ic('edit')));
-  const seg = h('div', { class: 'seg', role: 'tablist' });
-  const body = h('div');
-  const draw = () => {
-    seg.replaceChildren(...[['hadir', 'Kehadiran'], ['lapor', 'Laporan']].map(([k, l]) => h('button', { role: 'tab', 'aria-selected': String(S.unitTab === k), onclick: () => { S.unitTab = k; draw(); } }, l)));
-    body.replaceChildren(S.unitTab === 'hadir' ? attendance() : reports());
-  };
-  const attendance = () => {
-    if (year !== currentYear()) return h('div', { class: 'stack' },
-      d.sesi.length ? d.sesi.map(dt => h('button', { class: 'btn', onclick: () => { sessionStorage.setItem('ko.tarikh', dt); route(); } }, raw(fmtDate(dt)))) : emptyBox('Tiada rekod'),
-      d.hadir !== null ? h('p', { class: 'card' }, raw(fmtDate(d.tarikh) + ' · ' + d.hadir.length + ' ' + t('Hadir'))) : null);
-    if (!d.ahli.length) return emptyBox('Belum ada ahli yang direkodkan.');
+  const history = d.sesi.length ? h('details', { class: 'more', open: d.sesi.includes(savedDate) && d.tarikh === savedDate },
+    h('summary', {}, 'Rekod kehadiran terdahulu'),
+    h('div', { class: 'stack' },
+      d.sesi.map(dt => h('button', { class: 'btn', type: 'button', 'aria-pressed': String(dt === d.tarikh),
+        onclick: () => { sessionStorage.setItem('ko.tarikh', dt); route(); } }, raw(fmtDate(dt)))),
+      d.hadir !== null ? h('p', { class: 'card' }, raw(fmtDate(d.tarikh) + ' · ' + d.hadir.length + ' ' + t('Hadir'))) : null)) : null;
+  const reports = () => h('div', { class: 'stack', style: 'margin-top:12px' },
+    h('a', { class: 'btn gold block', href: '#/lapor/' + id, hidden: year !== currentYear() }, ic('plus'), 'Laporan aktiviti baharu'),
+    h('a', { class: 'btn block', href: '#/arkib/' + id }, ic('print'), 'Arkib OPR'),
+    d.aktiviti.length ? h('div', { class: 'list' }, d.aktiviti.map(a => { const x = dmy(a.tarikh); const returned = a.status === 'PEMBETULAN'; return h('div', { class: 'li opr-row' },
+      h('div', { class: 'date' }, h('b', {}, x.d), h('span', {}, x.m)),
+      h('div', { class: 'grow' }, h('b', {}, raw(a.tajuk)), h('div', { class: 'muted small' }, [a.peserta ? a.peserta + ' peserta' : '', a.gambar ? a.gambar + ' gambar' : '', a.sebab ? 'Pembetulan: ' + a.sebab : ''].filter(Boolean).join(' · '))),
+      statusPill(a.status), a.status === 'LULUS' ? oprLink(a) : h('a', { class: 'btn sm', href: returned && year === currentYear() ? '#/lapor/' + id + '/' + a.id : '#/opr/' + a.id }, returned && year === currentYear() ? 'Baiki laporan' : 'Lihat laporan')); })) : emptyBox('Belum ada laporan untuk unit ini.'));
+  view.replaceChildren(head, reports(), history);
+}
+function statusPill(s) {
+  return h('span', { class: 'pill ' + (s === 'LULUS' ? 'ok' : s === 'PEMBETULAN' ? 'bad' : 'warn') }, s === 'LULUS' ? 'Lulus' : s === 'PEMBETULAN' ? 'Pembetulan' : 'Menunggu');
+}
+
+/* ---------- New report ---------- */
+async function compress(file) {
+  const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }).catch(() => null);
+  const src = bmp || await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = URL.createObjectURL(file); });
+  const w0 = src.width, h0 = src.height, k = Math.min(1, 1280 / Math.max(w0, h0));
+  const c = document.createElement('canvas'); c.width = Math.round(w0 * k); c.height = Math.round(h0 * k);
+  c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+  let q = 0.8, out = c.toDataURL('image/jpeg', q);
+  while (out.length * 0.75 > 640 * 1024 && q > 0.4) { q -= 0.1; out = c.toDataURL('image/jpeg', q); }
+  return out;
+}
+function reportAttendance(d, onCount, locked, draft) {
+    const valid = new Set(d.ahli.map(a => a.id));
+    const present = new Set((draft ? draft.hadir : d.hadir || []).filter(id => valid.has(id)));
+    let edited = !!draft;
     const count = h('span', { class: 'big', 'aria-live': 'polite' });
     const state = h('div', { class: 'muted small' });
-    const date = h('input', { class: 'input', type: 'date', value: d.tarikh, max: todayISO(), 'aria-label': t('Tarikh sesi') });
-    date.addEventListener('change', () => { if (date.value) { sessionStorage.setItem('ko.tarikh', date.value); route(); } });
     const groups = new Map();
     d.ahli.forEach(a => {
       // The existing unit API prefixes each class label with the student's form.
@@ -596,21 +613,20 @@ async function unitPage(id) {
       if (!groups.has(form)) groups.set(form, []);
       groups.get(form).push(a);
     });
-    let saving = false;
     const displays = [], toggles = [];
     const sync = () => {
       count.textContent = present.size + '/' + d.ahli.length;
-      state.textContent = dirty ? t('Belum disimpan') : t(savedCount === null ? 'Belum direkod' : 'Sudah direkod');
+      state.textContent = t(edited ? 'Belum disimpan' : d.hadir == null ? 'Belum direkod' : 'Sudah direkod');
       displays.forEach(({ members, badge }) => {
         badge.textContent = members.reduce((n, a) => n + Number(present.has(a.id)), 0) + '/' + members.length;
       });
       toggles.forEach(({ a, button }) => button.setAttribute('aria-checked', String(present.has(a.id))));
-      use.hidden = dirty || savedCount === null;
+      onCount(present.size);
     };
     const mark = (members, checked) => {
-      if (saving) return;
+      if (locked()) return;
       members.forEach(a => { if (checked) present.add(a.id); else present.delete(a.id); });
-      dirty = true; sync();
+      edited = true; sync();
     };
     const groupList = [...groups].sort(([a], [b]) => (Number(a) || 99) - (Number(b) || 99)).map(([form, members], index) => {
       const badge = h('span', { class: 'unit-roster-count' });
@@ -632,63 +648,22 @@ async function unitPage(id) {
         h('div', { class: 'list' }, rows));
       return details;
     });
-    const save = h('button', { class: 'btn primary grow', type: 'button' }, ic('check'), savedCount === null ? 'Simpan' : 'Kemas kini');
-    const use = h('button', { class: 'btn gold', type: 'button', onclick: () => {
-      if (dirty || savedCount === null) return;
-      S.hadirLink = { unitId: id, tarikh: d.tarikh, n: savedCount, jumlah: d.ahli.length };
-      location.hash = '#/lapor/' + id;
-    } }, ic('doc'), 'Guna dalam laporan');
-    save.addEventListener('click', async () => {
-      if (saving) return;
-      saving = true;
-      date.disabled = true;
-      busy(save, true, 'Menyimpan');
-      try {
-        const r = await api('hadir', { unitId: id, tarikh: d.tarikh, hadir: [...present] });
-        savedCount = r.hadir; dirty = false;
-        toast('Disimpan: ' + r.hadir + '/' + r.jumlah + ' hadir'); sync();
-      } catch (e) { toast(e.message, true); } finally {
-        saving = false; date.disabled = false; busy(save, false);
-        if (savedCount !== null) save.replaceChildren(ic('check'), document.createTextNode(t('Kemas kini')));
-      }
-    });
     sync();
-    return h('div', {},
-      h('div', { class: 'att-sum' }, h('div', { class: 'grow', style: 'flex:1' }, count, state), date),
-      h('div', { class: 'att-form-actions att-unit-actions' },
-        h('button', { class: 'btn sm', type: 'button', onclick: () => mark(d.ahli, true) }, 'Semua hadir (unit)'),
-        h('button', { class: 'btn sm ghost', type: 'button', onclick: () => mark(d.ahli, false) }, 'Kosongkan semua')),
-      h('div', { class: 'unit-roster att-groups', 'aria-label': t('Kehadiran Mengikut Tingkatan') }, groupList),
-      h('p', { class: 'muted small' }, 'Murid yang tidak ditanda dikira tidak hadir apabila disimpan.'),
-      h('div', { class: 'sticky-save row' }, save, use));
-  };
-  const reports = () => h('div', { class: 'stack', style: 'margin-top:12px' },
-    h('a', { class: 'btn gold block', href: '#/lapor/' + id }, ic('plus'), 'Laporan aktiviti baharu'),
-    h('a', { class: 'btn block', href: '#/arkib/' + id }, ic('print'), 'Arkib OPR'),
-    d.aktiviti.length ? h('div', { class: 'list' }, d.aktiviti.map(a => { const x = dmy(a.tarikh); const returned = a.status === 'PEMBETULAN'; return h('div', { class: 'li opr-row' },
-      h('div', { class: 'date' }, h('b', {}, x.d), h('span', {}, x.m)),
-      h('div', { class: 'grow' }, h('b', {}, raw(a.tajuk)), h('div', { class: 'muted small' }, [a.peserta ? a.peserta + ' peserta' : '', a.gambar ? a.gambar + ' gambar' : '', a.sebab ? 'Pembetulan: ' + a.sebab : ''].filter(Boolean).join(' · '))),
-      statusPill(a.status), a.status === 'LULUS' ? oprLink(a) : h('a', { class: 'btn sm', href: returned ? '#/lapor/' + id + '/' + a.id : '#/opr/' + a.id }, returned ? 'Baiki laporan' : 'Lihat laporan')); })) : emptyBox('Belum ada laporan untuk unit ini.'));
-  view.replaceChildren(head, seg, body);
-  draw();
-}
-function statusPill(s) {
-  return h('span', { class: 'pill ' + (s === 'LULUS' ? 'ok' : s === 'PEMBETULAN' ? 'bad' : 'warn') }, s === 'LULUS' ? 'Lulus' : s === 'PEMBETULAN' ? 'Pembetulan' : 'Menunggu');
+    return {
+      read: () => ({ hadir: [...present], edited, recorded: d.hadir != null }),
+      el: h('section', { class: 'stack', 'aria-label': t('Kehadiran Mengikut Tingkatan') },
+        h('div', { class: 'att-sum' }, h('div', { class: 'grow' }, h('b', {}, 'Kehadiran'), state), count),
+        h('div', { class: 'att-form-actions att-unit-actions' },
+          h('button', { class: 'btn sm', type: 'button', onclick: () => mark(d.ahli, true) }, 'Semua hadir (unit)'),
+          h('button', { class: 'btn sm ghost', type: 'button', onclick: () => mark(d.ahli, false) }, 'Kosongkan semua')),
+        h('div', { class: 'unit-roster att-groups' }, groupList),
+        h('p', { class: 'muted small' }, 'Murid yang tidak ditanda dikira tidak hadir apabila disimpan.'))
+    };
 }
 
-/* ---------- New report ---------- */
-async function compress(file) {
-  const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' }).catch(() => null);
-  const src = bmp || await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = URL.createObjectURL(file); });
-  const w0 = src.width, h0 = src.height, k = Math.min(1, 1280 / Math.max(w0, h0));
-  const c = document.createElement('canvas'); c.width = Math.round(w0 * k); c.height = Math.round(h0 * k);
-  c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
-  let q = 0.8, out = c.toDataURL('image/jpeg', q);
-  while (out.length * 0.75 > 640 * 1024 && q > 0.4) { q -= 0.1; out = c.toDataURL('image/jpeg', q); }
-  return out;
-}
 async function lapor(id, rid) {
   if (!S.sess) { location.hash = '#/guru'; return; }
+  const session = S.sess.s;
   const u = (S.sess.profil.unit || []).find(x => x.id === id) || { id, nama: id };
   let old = null;
   if (rid) {
@@ -696,14 +671,15 @@ async function lapor(id, rid) {
     old = cache.aktiviti.find(a => a.id === rid);
     if (!old) throw new Error('Laporan tidak ditemui');
   }
-  const link = !old && S.hadirLink && S.hadirLink.unitId === id ? S.hadirLink : null;
-  let tarikhHadir = old ? old.tarikhHadir || '' : link ? link.tarikh : '';
+  const year = selectedYear();
+  const readOnly = year !== currentYear();
+  if (readOnly) { view.append(emptyBox('Tiada laporan baharu untuk tahun ini.')); return; }
   const pics = [];
   const v = (k, dflt) => old && old[k] != null && old[k] !== '' ? String(old[k]) : (dflt || '');
   const f = {
     tajuk: h('input', { class: 'input', required: true, maxlength: '100', placeholder: 'Contoh: Latihan mingguan', value: v('tajuk') }),
-    tarikh: h('input', { class: 'input', type: 'date', value: v('tarikh', link ? link.tarikh : todayISO()), max: todayISO(), required: true }),
-    peserta: h('input', { class: 'input', type: 'number', inputmode: 'numeric', min: '0', max: '500', placeholder: '0', value: v('peserta', link ? String(link.n) : '') }),
+    tarikh: h('input', { class: 'input', type: 'date', value: v('tarikh', todayISO()), min: year + '-01-01', max: todayISO(), required: true }),
+    peserta: h('input', { class: 'input', type: 'number', inputmode: 'numeric', min: '0', max: '500', placeholder: '0', value: v('peserta') }),
     tempat: h('input', { class: 'input', maxlength: '100', placeholder: 'Contoh: Dewan sekolah', value: v('tempat') }),
     objektif: h('textarea', { class: 'input short', maxlength: '600', placeholder: 'Tujuan aktiviti' }, raw(v('objektif'))),
     catatan: h('textarea', { class: 'input', maxlength: '1200', placeholder: 'Apa yang berlaku? Tulis ringkas, AI boleh kemaskan.' }, raw(v('catatan'))),
@@ -712,9 +688,36 @@ async function lapor(id, rid) {
   };
   const more = h('details', { class: 'more', open: !!(old && (old.tempat || old.objektif || old.hasil)) }, h('summary', {}, 'Butiran OPR', h('span', {}, 'tempat, objektif, hasil')),
     h('div', { class: 'stack' }, h('label', { class: 'field' }, h('span', {}, 'Tempat'), f.tempat), h('label', { class: 'field' }, h('span', {}, 'Objektif'), f.objektif), h('label', { class: 'field' }, h('span', {}, 'Hasil'), f.hasil)));
-  const hadirPill = h('div', { class: 'linkpill', hidden: !tarikhHadir },
-    ic('check'), h('span', { class: 'grow' }, 'Kehadiran ' + (link ? link.n + '/' + link.jumlah + ' · ' : '') + (tarikhHadir ? fmtDate(tarikhHadir) : '') + ' dilampirkan'),
-    h('button', { type: 'button', class: 'x', 'aria-label': 'Buang pautan kehadiran', onclick: () => { tarikhHadir = ''; hadirPill.hidden = true; S.hadirLink = null; } }, ic('x')));
+  const attendanceHost = h('div', { 'aria-live': 'polite' });
+  const attendanceDrafts = new Map();
+  let attending = null, loadedDate = '', request = 0, sending = false, attendanceReady = false;
+  async function loadAttendance() {
+    if (attending && attending.read().edited) attendanceDrafts.set(loadedDate, attending.read());
+    const seq = ++request, date = f.tarikh.value;
+    attending = null; loadedDate = ''; attendanceReady = false;
+    f.peserta.readOnly = false;
+    f.peserta.value = old && date === old.tarikh ? v('peserta') : '';
+    if (!date || !f.tarikh.validity.valid) {
+      attendanceHost.replaceChildren(emptyBox('Pilih tarikh perjumpaan dahulu.')); return;
+    }
+    attendanceHost.replaceChildren(h('p', { class: 'muted small' }, 'Memuatkan kehadiran…'));
+    try {
+      const d = await api('unit', { unitId: id, tarikh: date, tahun: year });
+      if (seq !== request || !attendanceHost.isConnected || selectedYear() !== year || S.sess?.s !== session) return;
+      if (d.tarikh !== date) throw new Error(t('Tarikh kehadiran tidak sepadan.'));
+      loadedDate = date;
+      attending = d.ahli.length ? reportAttendance(d, n => {
+        f.peserta.readOnly = true;
+        f.peserta.value = String(n);
+      }, () => sending, attendanceDrafts.get(date)) : null;
+      attendanceHost.replaceChildren(attending ? attending.el : emptyBox('Belum ada ahli yang direkodkan.'));
+      attendanceReady = true;
+    } catch (err) {
+      if (seq !== request || !attendanceHost.isConnected) return;
+      attendanceHost.replaceChildren(emptyBox(err.message), h('button', { type: 'button', class: 'btn sm', onclick: loadAttendance }, 'Cuba lagi'));
+    }
+  }
+  f.tarikh.addEventListener('change', loadAttendance);
   const photos = h('div', { class: 'photos', 'aria-label': 'Gambar perjumpaan (maksimum 4)' });
   let photoLoading = false;
   const drawPhotos = () => photos.replaceChildren(...[0, 1, 2, 3].map(i => pics[i]
@@ -739,15 +742,34 @@ async function lapor(id, rid) {
   const send = h('button', { class: 'btn primary block', type: 'submit' }, ic('send'), old ? 'Hantar semula' : 'Hantar laporan');
   const form = h('form', { class: 'stack', onsubmit: async e => {
     e.preventDefault();
+    if (sending) return;
     if (photoLoading) return toast('Tunggu gambar siap diproses', true);
+    const date = f.tarikh.value;
+    if (!attendanceReady || date !== loadedDate) return toast('Kehadiran belum sedia.', true);
+    const marks = attending?.read();
+    if (marks && !marks.edited && !marks.recorded) return toast('Tandakan kehadiran dahulu. Jika tiada yang hadir, tekan Kosongkan semua.', true);
+    sending = true;
+    f.tarikh.disabled = true;
+    let savedAttendance = false;
     busy(send, true, pics.length ? 'Memuat naik gambar' : 'Menghantar');
     try {
-      const r = await api('hantar', { id: rid || '', unitId: id, tajuk: f.tajuk.value, tarikh: f.tarikh.value, peserta: f.peserta.value, catatan: f.catatan.value,
-        tempat: f.tempat.value, objektif: f.objektif.value, hasil: f.hasil.value, tarikhHadir, awam: f.awam.checked, gambar: pics });
-      S.hadirLink = null;
+      const report = { id: rid || '', unitId: id, tahun: year, tajuk: f.tajuk.value, tarikh: date,
+        peserta: marks ? marks.hadir.length : f.peserta.value, catatan: f.catatan.value,
+        tempat: f.tempat.value, objektif: f.objektif.value, hasil: f.hasil.value, tarikhHadir: marks ? date : '', awam: f.awam.checked, gambar: [...pics] };
+      if (!report.tajuk.trim()) throw new Error(t('Tulis tajuk dahulu'));
+      if (marks?.edited) {
+        const result = await api('hadir', { unitId: id, tahun: year, tarikh: date, hadir: marks.hadir });
+        savedAttendance = true;
+        report.peserta = result.hadir;
+      }
+      if (S.sess?.s !== session || selectedYear() !== year) throw new Error(t('Sesi tamat. Sila log masuk semula.'));
+      const r = await api('hantar', report);
+      delete S.unitCache[id];
       toast(r.status === 'LULUS' ? 'Laporan disimpan' : 'Dihantar untuk semakan admin');
-      S.unitTab = 'lapor'; location.hash = '#/u/' + id;
-    } catch (err) { toast(err.message, true); busy(send, false); }
+      location.hash = '#/u/' + id;
+    } catch (err) {
+      toast(savedAttendance ? t('Kehadiran disimpan, tetapi laporan belum dihantar. Cuba lagi.') : err.message, true);
+    } finally { sending = false; f.tarikh.disabled = false; busy(send, false); }
   } },
     h('div', { class: 'uhead' }, h('a', { class: 'iconbtn', href: '#/u/' + id, 'aria-label': 'Kembali' }, ic('back')), unitIcon(u, 'sm'),
       h('div', { class: 'grow' }, h('h1', { style: 'font-size:19px' }, old ? 'Baiki laporan' : 'Laporan aktiviti'), h('div', { class: 'muted small' }, u.nama))),
@@ -755,13 +777,14 @@ async function lapor(id, rid) {
     h('div', {}, h('div', { class: 'muted small' }, 'Gambar perjumpaan (maksimum 4)'), photos),
     old && old.gambar ? h('div', { class: 'muted small' }, old.gambar + ' gambar lama dikekalkan jika tiada gambar baharu') : null,
     h('label', { class: 'field' }, h('span', {}, 'Tajuk'), f.tajuk),
-    h('div', { class: 'row' }, h('label', { class: 'field grow' }, h('span', {}, 'Tarikh'), f.tarikh), h('label', { class: 'field', style: 'width:112px' }, h('span', {}, 'Peserta'), f.peserta)),
-    hadirPill,
+    h('div', { class: 'row' }, h('label', { class: 'field grow' }, h('span', {}, 'Tarikh perjumpaan'), f.tarikh), h('label', { class: 'field', style: 'width:112px' }, h('span', {}, 'Peserta'), f.peserta)),
+    attendanceHost,
     h('label', { class: 'field' }, h('span', { style: 'display:flex;justify-content:space-between;align-items:center' }, 'Catatan', aiBtn), f.catatan),
     more,
     h('label', { class: 'switch' }, f.awam, h('span', { class: 'grow' }, 'Papar gambar kepada umum', h('span', {}, 'Hanya selepas diluluskan admin. Pastikan ibu bapa bersetuju.'))),
     send);
   view.append(form);
+  loadAttendance();
   if (S.cfg.ai === undefined) api('config').then(c => { S.cfg.ai = c.ai; aiBtn.hidden = !c.ai; }).catch(() => {});
   else aiBtn.hidden = !S.cfg.ai;
 }
