@@ -1,7 +1,7 @@
 'use strict';
 /* KoSEMKA v2 · one small script, no framework. Screens: Utama, Murid, Guru (unit, laporan), Admin. */
 
-const VER = '2.8.6';
+const VER = '2.8.7';
 const BASE_YEAR = '2026';
 let yearOverride = '';
 const currentYear = () => todayISO().slice(0, 4);
@@ -55,6 +55,10 @@ const ICONS = {
   print: '<path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/>',
   doc: '<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12h6M9 16h6"/>',
   table: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 10h18M9 10v10"/>',
+  houseFlag: '<path d="M5 21V4m0 1c5-3.5 9.5 3.5 15 0v10c-5.5 3.5-10-3.5-15 0M3 21h6"/>',
+  sportsBall: '<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8m0-12.8L5.6 18.4M3.2 10.2a6.6 6.6 0 0 0 7-7m3.6 17.6a6.6 6.6 0 0 1 7-7"/>',
+  clubGroup: '<circle cx="12" cy="7.5" r="3"/><path d="M6 20v-1.5a3.8 3.8 0 0 1 3.8-3.8h4.4a3.8 3.8 0 0 1 3.8 3.8V20M5 7.5a2.5 2.5 0 0 0 0 5M19 7.5a2.5 2.5 0 0 1 0 5M2 19v-1a3 3 0 0 1 3-3m17 4v-1a3 3 0 0 0-3-3"/>',
+  uniform: '<path d="m8.5 4-6 3.5 2 5L7 11v9h10v-9l2.5 1.5 2-5L15.5 4a4.5 4.5 0 0 1-7 0ZM9 7.5l3 4 3-4m-3 4v8.5m2.5-6H17"/>',
   mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/>'
 };
 function ic(name) {
@@ -286,12 +290,13 @@ async function home() {
     act('#/murid', 'murid', 'Murid', 'Semak PAJSK & unit', 'murid'),
     act('#/guru', 'guru', 'Guru', 'Kehadiran & laporan', 'guru'));
 
-  const categories = [['rumah', 'Rumah Sukan'], ['sukan', 'Sukan & Permainan'],
-    ['kelab', 'Kelab & Persatuan'], ['beruniform', 'Badan Beruniform']];
-  const unitGroups = h('div', { class: 'home-unit-groups' }, categories.map(([key, label]) => {
+  const categories = [['rumah', 'Rumah Sukan', 'houseFlag'], ['sukan', 'Sukan & Permainan', 'sportsBall'],
+    ['kelab', 'Kelab & Persatuan', 'clubGroup'], ['beruniform', 'Badan Beruniform', 'uniform']];
+  const unitGroups = h('div', { class: 'home-unit-groups' }, categories.map(([key, label, icon]) => {
     const units = d.units.filter(u => u.jenis === key);
-    return h('details', { class: 'home-unit-group' },
-      h('summary', {}, h('b', {}, label), h('span', { class: 'home-unit-count' }, units.length),
+    return h('details', { class: 'home-unit-group cat-' + key },
+      h('summary', {}, h('span', { class: 'home-unit-icon', 'aria-hidden': 'true' }, ic(icon)),
+        h('b', {}, label), h('span', { class: 'home-unit-count' }, units.length),
         h('span', { class: 'home-unit-arrow', 'aria-hidden': 'true' }, ic('next'))),
       units.length ? h('div', { class: 'units' }, units.map(u =>
         h('a', { class: 'unit', href: '#/unit/' + u.id, title: u.nama }, unitIcon(u),
