@@ -1,7 +1,7 @@
 'use strict';
 /* KoSEMKA v2 · one small script, no framework. Screens: Utama, Murid, Guru (unit, laporan), Admin. */
 
-const VER = '2.8.7';
+const VER = '2.8.8';
 const BASE_YEAR = '2026';
 let yearOverride = '';
 const currentYear = () => todayISO().slice(0, 4);
@@ -292,18 +292,41 @@ async function home() {
 
   const categories = [['rumah', 'Rumah Sukan', 'houseFlag'], ['sukan', 'Sukan & Permainan', 'sportsBall'],
     ['kelab', 'Kelab & Persatuan', 'clubGroup'], ['beruniform', 'Badan Beruniform', 'uniform']];
-  const unitGroups = h('div', { class: 'home-unit-groups' }, categories.map(([key, label, icon]) => {
+  const cards = h('div', { class: 'home-unit-cards' });
+  const unitGroups = h('div', { class: 'home-unit-groups' }, cards);
+  let openCategory = null;
+  for (const [key, label, icon] of categories) {
     const units = d.units.filter(u => u.jenis === key);
-    return h('details', { class: 'home-unit-group cat-' + key },
-      h('summary', {}, h('span', { class: 'home-unit-icon', 'aria-hidden': 'true' }, ic(icon)),
-        h('b', {}, label), h('span', { class: 'home-unit-count' }, units.length),
-        h('span', { class: 'home-unit-arrow', 'aria-hidden': 'true' }, ic('next'))),
+    const cardId = 'home-category-' + key, panelId = cardId + '-units';
+    const panel = h('div', { id: panelId, class: 'home-unit-panel cat-' + key, hidden: true, role: 'region', 'aria-labelledby': cardId + '-label' },
+      h('h3', { class: 'home-unit-panel-title' }, label),
       units.length ? h('div', { class: 'units' }, units.map(u =>
         h('a', { class: 'unit', href: '#/unit/' + u.id, title: u.nama }, unitIcon(u),
           h('span', { class: 'nm' }, shortName(u.nama)),
           h('span', { class: 'ct' }, d.roster === false ? '' : u.ahli ? u.ahli + ' ahli' : ''))))
         : h('p', { class: 'unit-message' }, 'Tiada unit dalam kategori ini.'));
-  }));
+    const card = h('button', { type: 'button', class: 'home-unit-card cat-' + key,
+      'aria-expanded': 'false', 'aria-controls': panelId },
+      h('span', { class: 'home-unit-icon', 'aria-hidden': 'true' }, ic(icon)),
+      h('b', { id: cardId + '-label' }, label),
+      h('span', { class: 'home-unit-count' }, units.length + ' unit'),
+      h('span', { class: 'home-unit-arrow', 'aria-hidden': 'true' }, ic('next')));
+    card.addEventListener('click', () => {
+      const wasOpen = openCategory?.card === card;
+      if (openCategory) {
+        openCategory.card.setAttribute('aria-expanded', 'false');
+        openCategory.panel.hidden = true;
+        openCategory = null;
+      }
+      if (!wasOpen) {
+        card.setAttribute('aria-expanded', 'true');
+        panel.hidden = false;
+        openCategory = { card, panel };
+      }
+    });
+    cards.append(card);
+    unitGroups.append(panel);
+  }
 
   const gal = d.galeri.length
     ? h('div', { class: 'gallery' }, d.galeri.map(g => h('figure', { class: 'shot', style: 'margin:0' },
