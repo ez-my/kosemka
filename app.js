@@ -1,14 +1,19 @@
 'use strict';
 /* KoSEMKA v2 · one small script, no framework. Screens: Utama, Murid, Guru (unit, laporan), Admin. */
 
-const VER = '2.8.14';
+const VER = '2.8.15';
 const BASE_YEAR = '2026';
 let yearOverride = '';
-const currentYear = () => todayISO().slice(0, 4);
+// The working year is set by hand, not by the clock: the server has no roster for the next year until
+// admin prepares one (promotions, new Form 1, unit members). Change this only when that data is ready.
+const ACTIVE_YEAR = '2026';
+const currentYear = () => ACTIVE_YEAR;
+// Today, or the last day of the working year once the calendar has moved past it.
+const recordDate = () => { const d = todayISO(), end = ACTIVE_YEAR + '-12-31'; return d > end ? end : d; };
 const selectedYear = () => yearOverride || currentYear();
 const $ = (s, r = document) => r.querySelector(s);
 const view = $('#view');
-const S = { cfg: null, art: {}, awam: null, sess: null, gis: false, install: null, adminTab: 'semak', unitCache: {} };
+const S = { cfg: null, art: {}, awam: null, sess: null, gis: false, install: null, adminTab: 'semak', unitCache: {}, pics: {} };
 
 /* ---------- tiny helpers ---------- */
 // Optional sections are passed as null/false; skip them instead of printing "null".
@@ -118,10 +123,34 @@ function saveSession(data) {
   localStorage.setItem('ko.sess', JSON.stringify(S.sess));
 }
 function signOut(quiet) {
+  // An expired session keeps the drafts. Signing out by hand clears them: the device may be shared.
+  if (!quiet && S.sess) {
+    const drafts = drafKeys(drafKey('draf', ''));
+    if (drafts.length && !confirm(t('Ada draf laporan yang belum dihantar. Log keluar dan buang draf?'))) return;
+    [...drafts, ...drafKeys(drafKey('salin', ''))].forEach(drafDrop);
+  }
   S.sess = null; localStorage.removeItem('ko.sess');
   if (window.google && google.accounts && google.accounts.id) google.accounts.id.disableAutoSelect();
   if (!quiet) { toast('Anda telah log keluar'); if (location.hash === '#/guru') route(); else location.hash = '#/guru'; }
   drawChrome();
+}
+
+/* ---------- unfinished forms, kept on this device ---------- */
+// ko.draf.<e-mail>/<form>: work in progress. ko.salin.<e-mail>/<record>: what was sent, to reopen a returned record.
+// Student ids only, never names. Photos are too big for localStorage, so they last only until the app is closed.
+const DRAF_HARI = 60;
+const drafKey = (jenis, nama) => 'ko.' + jenis + '.' + S.sess.profil.email + '/' + nama;
+const drafKeys = prefix => Object.keys(localStorage).filter(k => k.startsWith(prefix));
+function drafRead(key) {
+  try { const x = JSON.parse(localStorage.getItem(key) || 'null'); return x && Date.now() - x.t < DRAF_HARI * 864e5 ? x : null; } catch (e) { return null; }
+}
+function drafSave(key, data) { try { localStorage.setItem(key, JSON.stringify({ ...data, t: Date.now() })); } catch (e) { /* storage full: carry on without a draft */ } }
+function drafDrop(key) { localStorage.removeItem(key); delete S.pics[key]; }
+function drafPurge() { [...drafKeys('ko.draf.'), ...drafKeys('ko.salin.')].forEach(k => { if (!drafRead(k)) drafDrop(k); }); }
+function drafBar(draft, photos, discard) {
+  return h('div', { class: 'note-box row' },
+    h('div', { class: 'grow' }, 'Draf anda dipulihkan.', draft.foto > photos ? [' ', 'Sila tambah semula gambar.'] : null),
+    h('button', { type: 'button', class: 'btn sm', onclick: () => { if (confirm(t('Buang draf ini?'))) discard(); } }, 'Buang draf'));
 }
 
 /* ---------- theme: light, dark or follow the phone ---------- */
@@ -186,15 +215,24 @@ async function doInstall() {
 const ROUTES = { '': home, murid: murid, guru: guru, u: unitPage, lapor: lapor, admin: admin, unit: unitAwam, takwim: takwim, kelas: kelas, opr: opr, arkib: oprArkib, wakil: wakilForm, 'wakil-opr': (...args) => wakilOpr(...args) };
 function renderRoute() { route(); }
 function scopeMonth() { return selectedYear() === currentYear() ? todayISO().slice(0, 7) : selectedYear() + '-01'; }
+// Every visit gets a number. A page that waited for the server asks its guard before drawing,
+// so a slow answer never replaces the page the user has since moved to.
+let visit = 0;
+function pageGuard() { const mine = visit; return () => mine === visit; }
 async function route() {
-  const parts = location.hash.replace(/^#\/?/, '').split('/');
-  const fn = ROUTES[parts[0]] || home;
-  if (parts[0] === 'takwim' && /^20\d{2}-\d{2}$/.test(parts[1] || '')) yearOverride = parts[1].slice(0, 4) === currentYear() ? '' : parts[1].slice(0, 4);
+  let parts = location.hash.replace(/^#\/?/, '').split('/');
+  if (!Object.hasOwn(ROUTES, parts[0])) { history.replaceState(null, '', '#/'); parts = ['']; }
+  const fn = ROUTES[parts[0]];
+  visit++;
+  const here = pageGuard();
+  // Looking ahead in the calendar must not move the whole app to a year without a roster.
+  if (parts[0] === 'takwim' && /^20\d{2}-\d{2}$/.test(parts[1] || '') && parts[1].slice(0, 4) <= currentYear()) yearOverride = parts[1].slice(0, 4) === currentYear() ? '' : parts[1].slice(0, 4);
   drawChrome();
   view.replaceChildren();
   view.className = 'view-in';
   void view.offsetWidth;
-  try { await fn(...parts.slice(1)); } catch (e) { view.replaceChildren(h('div', { class: 'note-box' }, e.message)); }
+  try { await fn(...parts.slice(1)); } catch (e) { if (here()) view.replaceChildren(h('div', { class: 'note-box' }, e.message)); }
+  if (!here()) return;
   if (document.activeElement && document.activeElement !== document.body && !view.contains(document.activeElement)) view.focus({ preventScroll: true });
   window.scrollTo(0, 0);
 }
@@ -309,9 +347,9 @@ function categoryCards(allUnits, renderTiles, prefix, showEmpty = false) {
 const JENIS = [['sukan', 'Sukan'], ['kelab', 'Kelab'], ['beruniform', 'Beruniform'], ['rumah', 'Rumah']];
 async function home() {
   view.append(h('div', { class: 'muted small' }, 'Memuatkan…'));
-  const year = selectedYear();
+  const year = selectedYear(), here = pageGuard();
   const d = await getAwam();
-  if (year !== selectedYear() || location.hash.replace(/^#\/?/, '') !== '') return;
+  if (!here()) return;
   const total = Math.max(1, d.murid);
   const hero = h('section', { class: 'hero' + (S.art.hero ? '' : ' noart'), style: S.art.hero ? `background-image:url("${S.art.hero}")` : '' },
     h('h1', { class: S.art.hero || ACARA.some(([,month]) => month.slice(0,4) === year) ? 'sr home-headline' : 'home-headline' }, 'Kokurikulum SMK Katholik'),
@@ -425,7 +463,9 @@ function emptyBox(text) {
 
 /* ---------- Murid ---------- */
 async function murid() {
+  const here = pageGuard();
   const d = selectedYear() === BASE_YEAR ? await getAwam() : await api('awam', { tahun: BASE_YEAR });
+  if (!here()) return;
   let kod = sessionStorage.getItem('ko.kelas') || '';
   const forms = {};
   (d.kelas || []).forEach(k => { (forms[k.tingkatan] = forms[k.tingkatan] || []).push(k); });
@@ -568,12 +608,12 @@ async function finishLogin(idToken) {
 /* ---------- Unit: attendance and reports ---------- */
 async function unitPage(id) {
   if (!S.sess) { location.hash = '#/guru'; return; }
-  const year = selectedYear();
+  const year = selectedYear(), here = pageGuard();
   const savedDate = sessionStorage.getItem('ko.tarikh') || '';
-  let tarikh = savedDate.slice(0, 4) === year ? savedDate : year === currentYear() ? todayISO() : year + '-01-01';
+  let tarikh = savedDate.slice(0, 4) === year ? savedDate : year === currentYear() ? recordDate() : year + '-01-01';
   view.append(h('div', { class: 'muted small' }, 'Memuatkan…'));
   const d = await api('unit', { unitId: id, tarikh, tahun: year });
-  if (selectedYear() !== year) return;
+  if (!here()) return;
   S.unitCache[id] = d;
   const u = d.unit;
   const head = h('div', { class: 'uhead' }, h('a', { class: 'iconbtn', href: '#/guru', 'aria-label': 'Kembali' }, ic('back')), unitIcon(u),
@@ -672,40 +712,52 @@ function reportAttendance(d, onCount, locked, draft) {
 
 async function lapor(id, rid) {
   if (!S.sess) { location.hash = '#/guru'; return; }
-  const session = S.sess.s;
+  const session = S.sess.s, here = pageGuard();
   const u = (S.sess.profil.unit || []).find(x => x.id === id) || { id, nama: id };
   let old = null;
   if (rid) {
-    const cache = S.unitCache[id] || (S.unitCache[id] = await api('unit', { unitId: id, tarikh: todayISO() }));
+    const cache = S.unitCache[id] || (S.unitCache[id] = await api('unit', { unitId: id, tarikh: recordDate() }));
+    if (!here()) return;
     old = cache.aktiviti.find(a => a.id === rid);
     if (!old) throw new Error('Laporan tidak ditemui');
   }
   const year = selectedYear();
   const readOnly = year !== currentYear();
   if (readOnly) { view.append(emptyBox('Tiada laporan baharu untuk tahun ini.')); return; }
-  const pics = [];
-  const v = (k, dflt) => old && old[k] != null && old[k] !== '' ? String(old[k]) : (dflt || '');
+  const key = drafKey('draf', id + '.' + (rid || 'baharu'));
+  let draft = drafRead(key);
+  if (draft && draft.f.tarikh && String(draft.f.tarikh).slice(0, 4) !== year) draft = null;
+  const pics = draft ? [...(S.pics[key] || [])] : [];
+  const v = (k, dflt) => draft ? String(draft.f[k] ?? '') : old && old[k] != null && old[k] !== '' ? String(old[k]) : (dflt || '');
   const f = {
     tajuk: h('input', { class: 'input', required: true, maxlength: '100', placeholder: 'Contoh: Latihan mingguan', value: v('tajuk') }),
-    tarikh: h('input', { class: 'input', type: 'date', value: v('tarikh', todayISO()), min: year + '-01-01', max: todayISO(), required: true }),
+    tarikh: h('input', { class: 'input', type: 'date', value: v('tarikh', recordDate()), min: year + '-01-01', max: recordDate(), required: true }),
     peserta: h('input', { class: 'input', type: 'number', inputmode: 'numeric', min: '0', max: '500', placeholder: '0', value: v('peserta') }),
     tempat: h('input', { class: 'input', maxlength: '100', placeholder: 'Contoh: Dewan sekolah', value: v('tempat') }),
     objektif: h('textarea', { class: 'input short', maxlength: '600', placeholder: 'Tujuan aktiviti' }, raw(v('objektif'))),
     catatan: h('textarea', { class: 'input', maxlength: '1200', placeholder: 'Apa yang berlaku? Tulis ringkas, AI boleh kemaskan.' }, raw(v('catatan'))),
     hasil: h('textarea', { class: 'input short', maxlength: '600', placeholder: 'Apa yang dicapai' }, raw(v('hasil'))),
-    awam: h('input', { type: 'checkbox', checked: old && old.awam === 'YA' })
+    awam: h('input', { type: 'checkbox', checked: draft ? draft.f.awam : old && old.awam === 'YA' })
   };
-  const more = h('details', { class: 'more', open: !!(old && (old.tempat || old.objektif || old.hasil)) }, h('summary', {}, 'Butiran OPR', h('span', {}, 'tempat, objektif, hasil')),
+  const more = h('details', { class: 'more', open: !!(v('tempat') || v('objektif') || v('hasil')) }, h('summary', {}, 'Butiran OPR', h('span', {}, 'tempat, objektif, hasil')),
     h('div', { class: 'stack' }, h('label', { class: 'field' }, h('span', {}, 'Tempat'), f.tempat), h('label', { class: 'field' }, h('span', {}, 'Objektif'), f.objektif), h('label', { class: 'field' }, h('span', {}, 'Hasil'), f.hasil)));
   const attendanceHost = h('div', { 'aria-live': 'polite' });
-  const attendanceDrafts = new Map();
-  let attending = null, loadedDate = '', request = 0, sending = false, attendanceReady = false;
+  const attendanceDrafts = new Map(Object.entries((draft && draft.hadir) || {}));
+  const startDate = f.tarikh.value;
+  let attending = null, loadedDate = '', request = 0, sending = false, attendanceReady = false, sent = false;
+  const saveDraft = () => {
+    if (sent || !form.isConnected) return;
+    if (attending && attending.read().edited) attendanceDrafts.set(loadedDate, attending.read());
+    S.pics[key] = [...pics];
+    drafSave(key, { f: Object.fromEntries(Object.entries(f).map(([k, el]) => [k, el.type === 'checkbox' ? el.checked : el.value])),
+      hadir: Object.fromEntries(attendanceDrafts), foto: pics.length });
+  };
   async function loadAttendance() {
     if (attending && attending.read().edited) attendanceDrafts.set(loadedDate, attending.read());
     const seq = ++request, date = f.tarikh.value;
     attending = null; loadedDate = ''; attendanceReady = false;
     f.peserta.readOnly = false;
-    f.peserta.value = old && date === old.tarikh ? v('peserta') : '';
+    f.peserta.value = (draft || old) && date === startDate ? v('peserta') : '';
     if (!date || !f.tarikh.validity.valid) {
       attendanceHost.replaceChildren(emptyBox('Pilih tarikh perjumpaan dahulu.')); return;
     }
@@ -718,6 +770,7 @@ async function lapor(id, rid) {
       attending = d.ahli.length ? reportAttendance(d, n => {
         f.peserta.readOnly = true;
         f.peserta.value = String(n);
+        if (attending && attending.read().edited) saveDraft();
       }, () => sending, attendanceDrafts.get(date)) : null;
       attendanceHost.replaceChildren(attending ? attending.el : emptyBox('Belum ada ahli yang direkodkan.'));
       attendanceReady = true;
@@ -730,9 +783,9 @@ async function lapor(id, rid) {
   const photos = h('div', { class: 'photos', 'aria-label': 'Gambar perjumpaan (maksimum 4)' });
   let photoLoading = false;
   const drawPhotos = () => photos.replaceChildren(...[0, 1, 2, 3].map(i => pics[i]
-    ? h('div', { class: 'photo filled', style: `background-image:url("${pics[i]}")` }, h('button', { type: 'button', class: 'x', 'aria-label': 'Buang gambar', onclick: () => { pics.splice(i, 1); drawPhotos(); } }, ic('x')))
+    ? h('div', { class: 'photo filled', style: `background-image:url("${pics[i]}")` }, h('button', { type: 'button', class: 'x', 'aria-label': 'Buang gambar', onclick: () => { pics.splice(i, 1); drawPhotos(); saveDraft(); } }, ic('x')))
     : i === pics.length ? h('label', { class: 'photo' }, ic('camera'), h('span', { class: 'sr' }, 'Tambah gambar'),
-        h('input', { type: 'file', accept: 'image/*', onchange: async e => { const file = e.target.files[0]; if (!file || photoLoading || pics.length >= 4) return; photoLoading = true; try { pics.push(await compress(file)); } catch (err) { toast('Gambar tidak dapat dibaca', true); } finally { photoLoading = false; drawPhotos(); } } }))
+        h('input', { type: 'file', accept: 'image/*', onchange: async e => { const file = e.target.files[0]; if (!file || photoLoading || pics.length >= 4) return; photoLoading = true; try { pics.push(await compress(file)); } catch (err) { toast('Gambar tidak dapat dibaca', true); } finally { photoLoading = false; drawPhotos(); saveDraft(); } } }))
       : h('div', { class: 'photo', style: 'opacity:.4' })));
   drawPhotos();
   const aiBtn = h('button', { type: 'button', class: 'btn sm ghost ai' }, ic('spark'), 'Kemaskan dengan AI');
@@ -745,11 +798,13 @@ async function lapor(id, rid) {
       if (r.objektif) f.objektif.value = r.objektif;
       if (r.hasil || r.cadangan) f.hasil.value = [r.hasil, r.cadangan ? 'Cadangan: ' + r.cadangan : ''].filter(Boolean).join('\n');
       more.open = true;
+      saveDraft();
       toast('Draf siap. Semak sebelum hantar.');
     } catch (e) { toast(e.message, true); } finally { busy(aiBtn, false); }
   });
   const send = h('button', { class: 'btn primary block', type: 'submit' }, ic('send'), old ? 'Hantar semula' : 'Hantar laporan');
-  const form = h('form', { class: 'stack', onsubmit: async e => {
+  const formHash = location.hash;
+  const form = h('form', { class: 'stack', oninput: saveDraft, onchange: saveDraft, onsubmit: async e => {
     e.preventDefault();
     if (sending) return;
     if (photoLoading) return toast('Tunggu gambar siap diproses', true);
@@ -774,14 +829,17 @@ async function lapor(id, rid) {
       if (S.sess?.s !== session || selectedYear() !== year) throw new Error(t('Sesi tamat. Sila log masuk semula.'));
       const r = await api('hantar', report);
       delete S.unitCache[id];
+      sent = true; drafDrop(key);
       toast(r.status === 'LULUS' ? 'Laporan disimpan' : 'Dihantar untuk semakan admin');
-      location.hash = '#/u/' + id;
+      // Leave the form, also when it was reopened while sending. Someone already on another page stays there.
+      if (form.isConnected || location.hash === formHash) location.hash = '#/u/' + id;
     } catch (err) {
       toast(savedAttendance ? t('Kehadiran disimpan, tetapi laporan belum dihantar. Cuba lagi.') : err.message, true);
     } finally { sending = false; f.tarikh.disabled = false; busy(send, false); }
   } },
     h('div', { class: 'uhead' }, h('a', { class: 'iconbtn', href: '#/u/' + id, 'aria-label': 'Kembali' }, ic('back')), unitIcon(u, 'sm'),
       h('div', { class: 'grow' }, h('h1', { style: 'font-size:19px' }, old ? 'Baiki laporan' : 'Laporan aktiviti'), h('div', { class: 'muted small' }, u.nama))),
+    draft ? drafBar(draft, pics.length, () => { drafDrop(key); route(); }) : null,
     old && old.sebab ? h('div', { class: 'note-box' }, 'Catatan admin: ' + old.sebab) : null,
     h('div', {}, h('div', { class: 'muted small' }, 'Gambar perjumpaan (maksimum 4)'), photos),
     old && old.gambar ? h('div', { class: 'muted small' }, old.gambar + ' gambar lama dikekalkan jika tiada gambar baharu') : null,
@@ -806,6 +864,7 @@ async function wakilForm(mode) {
   const archive = mode === 'arkib';
   if (archive && !S.sess.profil.admin) { view.append(emptyBox('Untuk admin sahaja.')); return; }
   const session = S.sess.s;
+  let correct = () => {};
   const host = h('section', { class: 'stack' }), history = h('section', { class: 'stack' });
   const readHistory = async () => {
     try {
@@ -816,7 +875,8 @@ async function wakilForm(mode) {
           h('div', {}, h('b', {}, raw(r.tajuk)), h('div', { class: 'muted small' }, raw(repMeta(r))),
             r.guru && archive ? h('div', { class: 'muted small' }, raw(r.guru)) : null,
             r.sebab ? h('div', { class: 'small' }, raw(r.sebab)) : null),
-          h('div', { class: 'row rep-actions' }, statusPill(r.status), r.status === 'LULUS' ? repOprLink(r, archive ? 'arkib' : '') : null))))
+          h('div', { class: 'row rep-actions' }, statusPill(r.status), r.status === 'LULUS' ? repOprLink(r, archive ? 'arkib' : '')
+            : r.status === 'PEMBETULAN' && !archive ? h('button', { type: 'button', class: 'btn sm', onclick: () => correct(r) }, ic('edit'), 'Betulkan') : null))))
           : emptyBox(archive ? 'Tiada laporan disahkan' : 'Belum ada penghantaran'));
     } catch (e) { if (host.isConnected) history.replaceChildren(emptyBox(e.message)); }
   };
@@ -856,7 +916,7 @@ async function wakilForm(mode) {
   const drawSelected = () => {
     counter.replaceChildren(raw(picked.size + ' ' + t('murid dipilih')));
     chosen.replaceChildren(...[...picked].map(([id, r]) => h('button', { class: 'chip', type: 'button',
-      'aria-label': t('Buang murid') + ': ' + r.nama, onclick: () => { picked.delete(id); render(); drawSelected(); } },
+      'aria-label': t('Buang murid') + ': ' + r.nama, onclick: () => { picked.delete(id); render(); drawSelected(); saveDraft(); } },
       raw(r.nama + ' · ' + r.kelas + ' ×'))));
   };
   group.onchange = async () => {
@@ -881,12 +941,12 @@ async function wakilForm(mode) {
     const sel = h('select', { class: 'input', required: true, 'aria-label': t('Nama Guru Pengiring') + ' ' + i, onchange: syncTeachers },
       h('option', { value: '' }, 'Pilih guru'), teachers.map(g => h('option', { value: g.id }, raw(g.nama))));
     const line = h('div', { class: 'rep-teacher-row' }, sel, first ? null : h('button', { type: 'button', class: 'btn sm', 'aria-label': t('Buang guru pengiring') + ' ' + i,
-      onclick: () => { line.remove(); syncTeachers(); addTeacher.focus(); } }, ic('x')));
+      onclick: () => { line.remove(); syncTeachers(); addTeacher.focus(); saveDraft(); } }, ic('x')));
     teacherRows.append(line); syncTeachers(); return sel;
   }
   insertTeacher(true);
   const tajuk = h('input', { class: 'input', required: true, maxlength: '120' });
-  const defaultDate = selectedYear() === currentYear() ? todayISO() : selectedYear() + '-01-01';
+  const defaultDate = selectedYear() === currentYear() ? recordDate() : selectedYear() + '-01-01';
   const tarikh = h('input', { class: 'input', type: 'date', required: true, value: defaultDate, min: selectedYear() + '-01-01', max: selectedYear() + '-12-31' });
   const level = h('select', { class: 'input', required: true }, h('option', { value: '' }, 'Sila pilih peringkat'),
     REP_LEVELS.map(l => h('option', { value: l }, l)));
@@ -909,25 +969,77 @@ async function wakilForm(mode) {
     photoNote.textContent = t('Memproses gambar…');
     try { for (const file of files) pics.push(await compress(file)); }
     catch (_) { status.textContent = t('Gambar tidak dapat dibaca'); }
-    finally { photoBusy = false; photoInput.disabled = send.disabled = false; drawPhotos(); }
+    finally { photoBusy = false; photoInput.disabled = send.disabled = false; drawPhotos(); saveDraft(); }
   } });
   function drawPhotos() {
     photoNote.textContent = pics.length + '/4';
     thumbs.replaceChildren(...pics.map((src, i) => h('div', { class: 'rep-photo' }, h('img', { src, alt: t('Gambar Aktiviti') + ' ' + (i + 1) }),
-      h('button', { class: 'btn sm', type: 'button', 'aria-label': t('Buang gambar') + ' ' + (i + 1), onclick: () => { pics.splice(i, 1); drawPhotos(); } }, ic('x')))));
+      h('button', { class: 'btn sm', type: 'button', 'aria-label': t('Buang gambar') + ' ' + (i + 1), onclick: () => { pics.splice(i, 1); drawPhotos(); saveDraft(); } }, ic('x')))));
   }
-  const form = h('form', { class: 'card stack rep-record', onsubmit: async e => {
+  // One snapshot format serves three uses: the unfinished draft, the copy of what was sent, and refilling the form.
+  const key = drafKey('draf', 'wakil');
+  const sentKey = r => drafKey('salin', [r.tajuk, r.tarikh, r.peringkat].map(x => String(x || '').trim().toLowerCase().replace(/\s+/g, ' ')).join('|'));
+  const fields = { tajuk, tarikh, peringkat: level, anjuran: org, anjuranLain: other, ringkasan: summary, pencapaian: achievement };
+  const notice = h('div', { class: 'stack' });
+  const snapshot = () => ({ f: Object.fromEntries(Object.entries(fields).map(([k, el]) => [k, el.value])),
+    pengiring: teacherSelects().map(s => s.value).filter(Boolean), murid: [...picked].map(([id, r]) => ({ id, kelas: r.kelas })), foto: pics.length });
+  const saveDraft = e => { if (!form.isConnected || photoBusy || (e && [group, search].includes(e.target))) return; S.pics[key] = [...pics]; drafSave(key, snapshot()); };
+  // Returns how many students could not be found again.
+  const fill = async snap => {
+    for (const [k, el] of Object.entries(fields)) el.value = snap.f[k] || '';
+    org.dispatchEvent(new Event('change'));
+    teacherRows.replaceChildren(); teacherCount = 0;
+    const known = (snap.pengiring || []).filter(id => teachers.some(g => g.id === id));
+    (known.length ? known : ['']).forEach((id, i) => { insertTeacher(i === 0).value = id; });
+    syncTeachers();
+    picked.clear();
+    const wanted = snap.murid || [];
+    await Promise.all([...new Set(wanted.map(m => m.kelas))].map(async kelas => {
+      const list = await api('wakilMurid', { kelasKod: kelas }).catch(() => []);
+      wanted.filter(m => m.kelas === kelas).forEach(m => { const r = list.find(x => x.id === m.id); if (r) picked.set(r.id, { nama: r.nama, kelas }); });
+    }));
+    render(); drawSelected();
+    return wanted.length - picked.size;
+  };
+  // While a saved form is being refilled it cannot be sent or edited, so no half filled form is stored.
+  const refill = async snap => {
+    form.inert = true; send.disabled = true;
+    try { return await fill(snap); } finally { form.inert = false; send.disabled = false; }
+  };
+  // The server keeps a returned record as it is, so the correction goes in as a new record.
+  correct = async r => {
+    if (send.disabled) return;
+    if (drafRead(key) && !confirm(t('Gantikan borang yang sedang diisi?'))) return;
+    const standard = ['PPD', 'JPN'].includes(r.anjuran);
+    const copy = drafRead(sentKey(r));
+    const snap = copy || { f: { tajuk: r.tajuk, tarikh: r.tarikh, peringkat: r.peringkat, anjuran: standard ? r.anjuran : r.anjuran ? 'Lain-lain' : '',
+      anjuranLain: standard ? '' : r.anjuran, ringkasan: r.ringkasan, pencapaian: r.pencapaian } };
+    pics.length = 0; drawPhotos(); status.replaceChildren();
+    const lost = await refill(snap);
+    if (!form.isConnected) return;
+    notice.replaceChildren(h('div', { class: 'note-box' }, r.sebab ? h('b', {}, 'Catatan admin: ', raw(r.sebab)) : null,
+      h('div', {}, 'Dihantar sebagai rekod baharu. Rekod lama kekal dalam senarai.'),
+      !copy ? h('div', {}, 'Sila pilih semula guru, murid dan gambar.') : [
+        copy.foto ? h('div', {}, 'Sila tambah semula gambar.') : null,
+        lost ? h('div', {}, 'Sebahagian murid tidak dapat dipulihkan. Semak senarai murid.') : null]));
+    saveDraft();
+    notice.scrollIntoView({ block: 'center' }); tajuk.focus({ preventScroll: true });
+  };
+  const form = h('form', { class: 'card stack rep-record', oninput: saveDraft, onchange: saveDraft, onsubmit: async e => {
     e.preventDefault(); if (photoBusy || send.disabled) return;
     if (!picked.size) { status.textContent = t('Sila pilih 1 hingga 50 murid'); if (picker.hidden) addPupils.click(); group.focus(); return; }
     const data = { tajuk: tajuk.value, tarikh: tarikh.value, peringkat: level.value, anjuran: org.value, anjuranLain: other.disabled ? '' : other.value,
       ringkasan: summary.value, pencapaian: achievement.value, pengiring: teacherSelects().map(s => s.value), murid: [...picked.keys()], gambar: [...pics] };
     photoInput.disabled = true; busy(send, true, 'Menghantar'); status.replaceChildren();
     try {
+      const copy = snapshot();
       await api('wakilHantar', data);
+      drafSave(sentKey(data), copy); drafDrop(key);
+      if (!form.isConnected) { if (location.hash === '#/wakil') route(); return; }
       form.reset(); org.dispatchEvent(new Event('change')); teacherRows.replaceChildren(); teacherCount = 0; insertTeacher(true);
       picked.clear(); rows = []; ready = false; ++request; render(); drawSelected();
       picker.hidden = true; addPupils.setAttribute('aria-expanded', 'false');
-      pics.length = 0; drawPhotos(); status.textContent = t('Dihantar untuk semakan admin'); readHistory();
+      pics.length = 0; drawPhotos(); notice.replaceChildren(); status.textContent = t('Dihantar untuk semakan admin'); readHistory();
     } catch (e) { status.textContent = t(e.message); }
     finally { photoInput.disabled = false; busy(send, false); }
   } },
@@ -939,8 +1051,18 @@ async function wakilForm(mode) {
     h('div', { class: 'stack' }, field('Gambar Aktiviti (pilihan)', photoInput), photoNote, thumbs),
     h('p', { class: 'muted small', style: 'margin:0' }, 'Jika pencapaian berbeza, hantar rekod berasingan. Rekod hanya masuk profil selepas disahkan admin.'),
     status, send);
-  host.append(form, history);
-  drawSelected(); drawPhotos(); await readHistory();
+  host.append(notice, form, history);
+  drawSelected();
+  const draft = drafRead(key);
+  if (draft) pics.push(...(S.pics[key] || []));
+  drawPhotos();
+  const restore = async () => {
+    const lost = await refill(draft);
+    if (!form.isConnected) return;
+    notice.replaceChildren(drafBar(draft, pics.length, () => { drafDrop(key); route(); }),
+      lost ? h('div', { class: 'note-box' }, 'Sebahagian murid tidak dapat dipulihkan. Semak senarai murid.') : null);
+  };
+  await Promise.all([draft ? restore() : null, readHistory()]);
 }
 function representationCard(r, reload) {
   const reason = h('input', { class: 'input', placeholder: 'Sebab pembetulan', maxlength: '200', hidden: true, 'aria-label': 'Sebab pembetulan' });
@@ -1246,8 +1368,11 @@ const EV = { acara: ['Acara', 'var(--gold)'], aktiviti: ['Aktiviti', 'var(--ok)'
 async function takwim(bulan) {
   bulan = /^20\d\d-\d\d$/.test(bulan || '') ? bulan : scopeMonth();
   view.append(h('div', { class: 'muted small' }, 'Memuatkan…'));
+  const here = pageGuard();
   await getAwam().catch(() => null);
-  let d = await api('takwim', { bulan });
+  if (!here()) return;
+  let d = await api('takwim', { bulan, tahun: bulan.slice(0, 4) });
+  if (!here()) return;
   const isAdmin = S.sess && S.sess.profil.admin;
   const [y, m] = bulan.split('-').map(Number);
   const shift = k => { const t = new Date(Date.UTC(y, m - 1 + k, 1)); return t.toISOString().slice(0, 7); };
@@ -1269,7 +1394,7 @@ async function takwim(bulan) {
     list.replaceChildren(shown.length ? h('div', { class: 'list' }, shown.map(e => { const x = dmy(e.tarikh); const un = UNIT_BY_ID[e.unitId];
       return h('div', { class: 'li' }, h('div', { class: 'date' }, h('b', {}, x.d), h('span', {}, x.m)),
         h('div', { class: 'grow' }, h('div', { class: 't' }, e.tajuk || (un ? un.nama : e.unitId)), h('div', { class: 's' }, h('i', { class: 'dot', style: 'background:' + EV[e.jenis][1] + ';margin-right:6px' }), [t(EV[e.jenis][0]), e.tajuk && un ? un.nama : '', e.tempat].filter(Boolean).join(' · '))),
-        isAdmin && e.jenis === 'acara' ? h('button', { class: 'iconbtn', 'aria-label': 'Padam acara', onclick: async ev => { const b = ev.currentTarget; if (!confirm(t('Padam acara "' + e.tajuk + '"?'))) return; busy(b, true, ''); try { d = await api('acara', { padam: e.id, bulan }); draw(); toast('Acara dipadam'); } catch (err) { toast(err.message, true); busy(b, false); } } }, ic('x')) : null); }))
+        isAdmin && e.jenis === 'acara' ? h('button', { class: 'iconbtn', 'aria-label': 'Padam acara', onclick: async ev => { const b = ev.currentTarget; if (!confirm(t('Padam acara "' + e.tajuk + '"?'))) return; busy(b, true, ''); try { d = await api('acara', { padam: e.id, bulan, tahun: bulan.slice(0, 4) }); draw(); toast('Acara dipadam'); } catch (err) { toast(err.message, true); busy(b, false); } } }, ic('x')) : null); }))
       : emptyBox(pick ? 'Tiada rekod pada ' + fmtDate(pick) + '.' : 'Tiada rekod program bulan ini.'));
   };
   draw();
@@ -1282,7 +1407,7 @@ async function takwim(bulan) {
     const go = h('button', { class: 'btn primary', type: 'submit' }, ic('plus'), 'Tambah');
     addForm = h('details', { class: 'more' }, h('summary', {}, 'Tambah acara', h('span', {}, 'admin')), h('form', { class: 'stack', onsubmit: async e => {
       e.preventDefault(); busy(go, true, '');
-      try { const nd = await api('acara', { tarikh: f.tarikh.value, tajuk: f.tajuk.value, tempat: f.tempat.value, unitId: f.unitId.value }); toast('Acara ditambah');
+      try { const nd = await api('acara', { tahun: bulan.slice(0, 4), tarikh: f.tarikh.value, tajuk: f.tajuk.value, tempat: f.tempat.value, unitId: f.unitId.value }); toast('Acara ditambah');
         if (nd.bulan === bulan) { d = nd; f.tajuk.value = ''; f.tempat.value = ''; draw(); } else location.hash = '#/takwim/' + nd.bulan; }
       catch (err) { toast(err.message, true); } finally { busy(go, false); }
     } }, h('div', { class: 'row' }, h('div', { class: 'grow' }, f.tajuk), f.tarikh), h('div', { class: 'row' }, h('div', { class: 'grow' }, f.tempat), f.unitId), go));
@@ -1297,7 +1422,9 @@ async function takwim(bulan) {
 /* ---------- Class PAJSK roster (teachers, reference only) ---------- */
 async function kelas(kod) {
   if (!S.sess) { location.hash = '#/guru'; return; }
+  const here = pageGuard();
   const d = await getAwam();
+  if (!here()) return;
   kod = (kod || sessionStorage.getItem('ko.kelasGuru') || '').toUpperCase();
   const forms = {};
   (d.kelas || []).forEach(k => { (forms[k.tingkatan] = forms[k.tingkatan] || []).push(k); });
@@ -1310,7 +1437,7 @@ async function kelas(kod) {
   if (!kod) return;
   sessionStorage.setItem('ko.kelasGuru', kod);
   out.append(h('div', { class: 'muted small', style: 'margin-top:12px' }, 'Memuatkan…'));
-  if (selectedYear() !== BASE_YEAR) return;
+  if (selectedYear() !== BASE_YEAR) { out.replaceChildren(h('p', { class: 'note-box' }, 'Senarai murid dan markah PAJSK hanya tersedia untuk 2026.')); return; }
   const rows = await api('kelas', { kelasKod: kod });
   const q = h('input', { class: 'input', type: 'search', placeholder: 'Cari nama', 'aria-label': 'Cari murid' });
   const list = h('div', { class: 'list' });
@@ -1606,6 +1733,7 @@ window.addEventListener('hashchange', route);
   setLang(LANG);
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => { applyTheme(); drawChrome(); });
   loadSession();
+  drafPurge();
   try { S.cfg = await fetch('config.json', { cache: 'no-store' }).then(r => r.json()); } catch (e) { S.cfg = { api: '' }; }
   try { const a = await fetch('art/manifest.json', { cache: 'no-store' }).then(r => r.json()); Object.entries(a.files || {}).forEach(([k, v]) => { S.art[k] = 'art/' + v; }); } catch (e) { /* no art yet */ }
   route();
