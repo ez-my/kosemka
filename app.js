@@ -1,7 +1,7 @@
 'use strict';
 /* KoSEMKA v2 · one small script, no framework. Screens: Utama, Murid, Guru (unit, laporan), Admin. */
 
-const VER = '2.8.16';
+const VER = '2.8.17';
 const BASE_YEAR = '2026';
 let yearOverride = '';
 // The newest year that is open in the app. The current year follows the calendar but never goes past this one:
@@ -248,7 +248,7 @@ async function getAwam(fresh) {
   if (cached && !S.awam) { S.awam = cached; indexUnits(cached.units); }
   if (cached && !fresh && Date.now() - awamAt < 30e3) return cached;
   awamAt = Date.now();
-  const load = api('awam', { tahun: year }).then(d => {
+  const load = api('awam', { tahun: year }).then(d => carryOver(d, year)).then(d => {
     if (selectedYear() !== year) return d;
     const changed = JSON.stringify(d) !== JSON.stringify(S.awam);
     S.awam = d; localStorage.setItem('ko.awam', JSON.stringify(d)); indexUnits(d.units);
@@ -261,6 +261,7 @@ async function getAwam(fresh) {
 // Class list for picking a student. Until the server has a roster for the selected year, use the last roster.
 async function classInfo() {
   const d = await getAwam();
+  if (d.bawaan) return { ...d, tahun: BASE_YEAR, kelas: d.kelasLama };
   return (d.kelas || []).length || selectedYear() === BASE_YEAR ? d : api('awam', { tahun: BASE_YEAR });
 }
 // A code such as L3D means "was in 3D last year, new class not set yet".
@@ -269,6 +270,33 @@ const classWait = list => (list || []).some(k => /^L\d/.test(k.kod));
 // The school programme bundled in takwim.js, used until the server has its own copy for that year.
 function schoolEvents(d, year) {
   return d.roster ? [] : (TAKWIM_SEKOLAH[year] || []).map(([tarikh, tajuk]) => ({ jenis: 'acara', tarikh, tajuk }));
+}
+// Until the server has a roster for a newer open year, the app shows the last roster moved up by one form a year.
+// Only what is shown changes; nothing is saved. Once the server has that year (roster: true) all of this is skipped.
+const formsUp = year => Number(year) - Number(BASE_YEAR);
+const carries = (d, year) => d.roster !== true && year > BASE_YEAR && year <= LAST_YEAR;
+async function carryOver(d, year) {
+  if (!carries(d, year)) return d;
+  const last = await api('awam', { tahun: BASE_YEAR }).catch(() => null);
+  if (!last || !last.murid) return d;
+  const size = {}; last.units.forEach(u => { size[u.id] = u.ahli; });
+  const murid = Object.entries(last.tingkatan).reduce((n, [form, k]) => Number(form) + formsUp(year) <= 5 ? n + k : n, 0);
+  return { ...d, bawaan: true, murid, kelasLama: last.kelas, units: d.units.map(u => ({ ...u, ahli: size[u.id] || 0 })) };
+}
+// "1 Anggerik" in 2026 is shown in 2027 as "2 (1 Anggerik 2026)".
+function classUp(kelas, year) {
+  const m = /^([1-5])\b/.exec(String(kelas || ''));
+  return m ? (Number(m[1]) + formsUp(year)) + ' (' + kelas + ' ' + BASE_YEAR + ')' : String(kelas || '');
+}
+async function unitRecord(args) {
+  const year = args.tahun || selectedYear(), d = await api('unit', args);
+  return carries(d, year) ? { ...d, ahli: d.ahli.map(m => ({ ...m, kelas: classUp(m.kelas, year) })) } : d;
+}
+async function unitStaff(id, year) {
+  const d = await api('unitRingkasan', { unitId: id, tahun: year });
+  if (!carries(d, year)) return d;
+  const last = await api('unitRingkasan', { unitId: id, tahun: BASE_YEAR });
+  return { ...d, roster: true, ahli: last.ahli.map(m => ({ ...m, tingkatan: Number(m.tingkatan) + formsUp(year), kelas: '(' + m.kelas + ' ' + BASE_YEAR + ')' })) };
 }
 function indexUnits(list) { UNIT_BY_ID = {}; (list || []).forEach(u => { UNIT_BY_ID[u.id] = u; }); }
 
@@ -357,6 +385,7 @@ function categoryCards(allUnits, renderTiles, prefix, showEmpty = false) {
   return unitGroups;
 }
 
+const CARRY_NOTE = 'Murid 2026 dipaparkan naik satu tingkatan. Kelas baharu dan murid Tingkatan 1 baharu belum dimasukkan.';
 const JENIS = [['sukan', 'Sukan'], ['kelab', 'Kelab'], ['beruniform', 'Beruniform'], ['rumah', 'Rumah']];
 async function home() {
   view.append(h('div', { class: 'muted small' }, 'Memuatkan…'));
@@ -367,7 +396,7 @@ async function home() {
   const hero = h('section', { class: 'hero' + (S.art.hero ? '' : ' noart'), style: S.art.hero ? `background-image:url("${S.art.hero}")` : '' },
     h('h1', { class: S.art.hero || ACARA.some(([, month]) => month.slice(0, 4) <= year) ? 'sr home-headline' : 'home-headline' }, 'Kokurikulum SMK Katholik'),
     h('div', { class: 'k' },
-      h('div', {}, h('b', {}, d.roster === false ? '—' : d.murid), h('span', {}, 'murid')),
+      h('div', {}, h('b', {}, d.roster === false && !d.bawaan ? '—' : d.murid), h('span', {}, 'murid')),
       h('div', {}, h('b', {}, d.unit), h('span', {}, 'unit')),
       h('div', {}, h('b', {}, d.aktiviti), h('span', {}, LANG === 'en' && d.aktiviti === 1 ? raw('activity') : 'aktiviti'))),
     !['A', 'B', 'C', 'D', 'E'].some(g => d.gred[g]) ? null : h('div', { class: 'gradebar', role: 'img', 'aria-label': `Gred PAJSK: A ${d.gred.A}, B ${d.gred.B}, C ${d.gred.C}` },
@@ -383,7 +412,7 @@ async function home() {
   const unitGroups = categoryCards(d.units, units => h('div', { class: 'units' }, units.map(u =>
     h('a', { class: 'unit', href: '#/unit/' + u.id, title: u.nama }, unitIcon(u),
       h('span', { class: 'nm' }, shortName(u.nama)),
-      h('span', { class: 'ct' }, d.roster === false ? '' : u.ahli ? u.ahli + ' ahli' : '')))), 'home', true);
+      h('span', { class: 'ct' }, d.roster === false && !d.bawaan ? '' : u.ahli ? u.ahli + ' ahli' : '')))), 'home', true);
 
   const gal = d.galeri.length
     ? h('div', { class: 'gallery' }, d.galeri.map(g => h('figure', { class: 'shot', style: 'margin:0' },
@@ -398,7 +427,7 @@ async function home() {
         h('div', { class: 'grow' }, h('div', { class: 't wrap' }, k.tajuk), h('div', { class: 's' }, [k.tempat, UNIT_BY_ID[k.unitId] && UNIT_BY_ID[k.unitId].nama].filter(Boolean).join(' · ')))); }))
     : h('a', { class: 'empty', href: '#/takwim', style: 'text-decoration:none' }, ic('cal'), h('span', {}, selectedYear() === currentYear() ? 'Tiada acara akan datang. Lihat takwim bulan ini.' : raw(LANG === 'en' ? 'No calendar entries for this year.' : 'Tiada acara bagi tahun ini.')));
 
-  view.replaceChildren(hero, d.roster === false ? h('p', { class: 'note-box' },
+  view.replaceChildren(hero, d.bawaan ? h('p', { class: 'note-box' }, CARRY_NOTE) : d.roster === false ? h('p', { class: 'note-box' },
     raw(LANG === 'en' ? 'The student roster and PAJSK scores are only available for 2026.' : 'Senarai murid dan markah PAJSK hanya tersedia untuk 2026.')) : null, acts,
     h('section', { class: 'sec' }, h('div', { class: 'sec-h' }, h('h2', {}, 'Unit')), unitGroups),
     h('section', { class: 'sec' }, h('div', { class: 'sec-h' }, h('h2', {}, 'Galeri')), gal),
@@ -502,7 +531,7 @@ async function murid() {
     const mykad = input.value.replace(/\D/g, '');
     if (mykad.length !== 12) return toast('MyKad mesti 12 digit', true);
     busy(btn, true, 'Menyemak');
-    try { const m = await api('murid', { mykad, kelasKod: kod }); if (!form.isConnected) return; input.value = ''; form.hidden = true; out.replaceChildren(studentCard(m, () => { out.replaceChildren(); form.hidden = false; input.focus(); })); }
+    try { const year = selectedYear(), m = await api('murid', { mykad, kelasKod: kod, tahun: year }); if (carries(m, year)) { m.kelas = '(' + m.tingkatan + ' ' + m.kelas + ' ' + BASE_YEAR + ')'; m.tingkatan = Number(m.tingkatan) + formsUp(year); m.bawaan = true; } if (!form.isConnected) return; input.value = ''; form.hidden = true; out.replaceChildren(studentCard(m, () => { out.replaceChildren(); form.hidden = false; input.focus(); })); }
     catch (err) { toast(err.message, true); }
     finally { busy(btn, false); }
   } },
@@ -520,7 +549,7 @@ function studentCard(m, again) {
       h('div', { class: 'result-head' }, h('div', { class: 'grade', 'aria-label': 'Gred ' + m.gred }, m.gred || '–'),
         h('div', { class: 'grow', style: 'min-width:0' }, h('h1', { style: 'font-size:18px;text-transform:capitalize' }, String(m.nama).toLowerCase()),
           h('div', { class: 'muted small' }, 'Tingkatan ' + m.tingkatan + ' ' + m.kelas + (m.gpa ? ' · PAJSK ' + Number(m.gpa).toFixed(1) + '%' : '')))),
-      m.roster === false ? h('p', { class: 'muted small' }, raw(LANG === 'en' ? 'No PAJSK snapshot for ' + m.tahun : 'Tiada rekod PAJSK bagi ' + m.tahun)) : h('div', { class: 'scores' }, sc.map(([l, v, max]) => h('div', { class: 'score' }, h('span', {}, l, h('b', {}, v === '' || v == null ? '–' : Number(v).toFixed(0) + (max === 10 ? '/10' : ''))),
+      m.roster === false ? h('p', { class: 'muted small' }, raw(LANG === 'en' ? 'No PAJSK snapshot for ' + m.tahun : 'Tiada rekod PAJSK bagi ' + m.tahun), m.bawaan ? h('span', {}, ' ', 'Untuk markah dan unit 2026, pilih tahun 2026 di atas.') : null) : h('div', { class: 'scores' }, sc.map(([l, v, max]) => h('div', { class: 'score' }, h('span', {}, l, h('b', {}, v === '' || v == null ? '–' : Number(v).toFixed(0) + (max === 10 ? '/10' : ''))),
         h('div', { class: 'bar' }, h('i', { style: `width:${Math.max(0, Math.min(100, 100 * (Number(v) || 0) / max))}%` })))))),
     h('div', { class: 'list' }, m.unit.map(u => {
       const p = u.sesi ? Math.round(100 * u.hadir / u.sesi) : 0;
@@ -628,12 +657,12 @@ async function unitPage(id) {
   const savedDate = sessionStorage.getItem('ko.tarikh') || '';
   let tarikh = savedDate.slice(0, 4) === year ? savedDate : year === currentYear() ? recordDate() : year + '-01-01';
   view.append(h('div', { class: 'muted small' }, 'Memuatkan…'));
-  const d = await api('unit', { unitId: id, tarikh, tahun: year });
+  const d = await unitRecord({ unitId: id, tarikh, tahun: year });
   if (!here()) return;
   S.unitCache[id] = d;
   const u = d.unit;
   const head = h('div', { class: 'uhead' }, h('a', { class: 'iconbtn', href: '#/guru', 'aria-label': 'Kembali' }, ic('back')), unitIcon(u),
-    h('div', { class: 'grow' }, h('h1', { style: 'font-size:19px' }, u.nama), h('div', { class: 'muted small' }, raw(((d.roster ?? year === BASE_YEAR) ? d.ahli.length + ' ' + t('ahli') + ' · ' : '') + d.sesi.length + ' ' + t('sesi direkod')))),
+    h('div', { class: 'grow' }, h('h1', { style: 'font-size:19px' }, u.nama), h('div', { class: 'muted small' }, raw((year >= BASE_YEAR ? d.ahli.length + ' ' + t('ahli') + ' · ' : '') + d.sesi.length + ' ' + t('sesi direkod')))),
     h('a', { class: 'iconbtn', href: '#/unit/' + id, 'aria-label': 'Halaman unit', title: 'Halaman unit' }, ic('edit')));
   const history = d.sesi.length ? h('details', { class: 'more', open: d.sesi.includes(savedDate) && d.tarikh === savedDate },
     h('summary', {}, 'Rekod kehadiran terdahulu'),
@@ -732,7 +761,7 @@ async function lapor(id, rid) {
   const u = (S.sess.profil.unit || []).find(x => x.id === id) || { id, nama: id };
   let old = null;
   if (rid) {
-    const cache = S.unitCache[id] || (S.unitCache[id] = await api('unit', { unitId: id, tarikh: recordDate() }));
+    const cache = S.unitCache[id] || (S.unitCache[id] = await unitRecord({ unitId: id, tarikh: recordDate() }));
     if (!here()) return;
     old = cache.aktiviti.find(a => a.id === rid);
     if (!old) throw new Error('Laporan tidak ditemui');
@@ -779,7 +808,7 @@ async function lapor(id, rid) {
     }
     attendanceHost.replaceChildren(h('p', { class: 'muted small' }, 'Memuatkan kehadiran…'));
     try {
-      const d = await api('unit', { unitId: id, tarikh: date, tahun: year });
+      const d = await unitRecord({ unitId: id, tarikh: date, tahun: year });
       if (seq !== request || !attendanceHost.isConnected || selectedYear() !== year || S.sess?.s !== session) return;
       if (d.tarikh !== date) throw new Error(t('Tarikh kehadiran tidak sepadan.'));
       loadedDate = date;
@@ -1363,7 +1392,7 @@ async function unitAwam(id) {
   const loadStaff = async () => {
     staffError = false; draw();
     try {
-      const next = await api('unitRingkasan', { unitId: id, tahun: year });
+      const next = await unitStaff(id, year);
       if (!body.isConnected || S.sess?.s !== session || selectedYear() !== year) return;
       staff = next; draw();
     } catch (e) { if (body.isConnected) { staffError = true; draw(); } }
@@ -1454,7 +1483,7 @@ async function kelas(kod) {
   if (!kod) return;
   sessionStorage.setItem('ko.kelasGuru', kod);
   out.append(h('div', { class: 'muted small', style: 'margin-top:12px' }, 'Memuatkan…'));
-  if (d.roster === false) { out.replaceChildren(h('p', { class: 'note-box' }, 'Senarai murid dan markah PAJSK hanya tersedia untuk 2026.')); return; }
+  if (d.roster === false) { out.replaceChildren(h('p', { class: 'note-box' }, 'Markah PAJSK hanya tersedia untuk 2026.')); return; }
   const rows = await api('kelas', { kelasKod: kod });
   const q = h('input', { class: 'input', type: 'search', placeholder: 'Cari nama', 'aria-label': 'Cari murid' });
   const list = h('div', { class: 'list' });
@@ -1536,6 +1565,11 @@ async function opr(rid, from) {
   const session = S.sess.s, load = h('div', { class: 'muted small' }, 'Memuatkan…');
   view.append(load);
   const r = await api('opr', { id: rid });
+  const ry = String(r.tarikh).slice(0, 4);
+  if (ry > BASE_YEAR && (r.kehadiran || []).length) {
+    const aw = await getAwam().catch(() => null);
+    if (aw?.bawaan && aw.tahun === ry) r.kehadiran.forEach(k => { k.kelas = classUp(k.kelas, ry); });
+  }
   if (!load.isConnected || S.sess?.s !== session) return;
   const approved = r.status === 'LULUS';
   const appendix = h('input', { type: 'checkbox' });
@@ -1741,7 +1775,8 @@ async function adminMurid(body) {
       } }, h('h2', {}, 'Murid baharu'), h('label', { class: 'field' }, h('span', {}, 'Nama penuh'), f.nama), h('label', { class: 'field' }, h('span', {}, 'MyKad'), f.mykad),
         h('label', { class: 'field' }, h('span', {}, 'Kelas'), f.kelas), h('p', { class: 'muted small', style: 'margin:0' }, 'MyKad disimpan sebagai kod rahsia dan 4 digit akhir sahaja.'), go)));
   };
-  body.replaceChildren(h('div', { class: 'stack' }, h('div', { class: 'row' }, sel, h('div', { class: 'grow' }, q), h('button', { class: 'btn sm', onclick: add }, ic('plus'), 'Murid')), list));
+  body.replaceChildren(h('div', { class: 'stack' }, h('div', { class: 'row' }, sel, h('div', { class: 'grow' }, q), aw.bawaan ? null : h('button', { class: 'btn sm', onclick: add }, ic('plus'), 'Murid')),
+    aw.bawaan ? h('p', { class: 'note-box' }, 'Tahun ini masih menggunakan senarai 2026. Perubahan di sini juga mengubah rekod 2026. Murid Tingkatan 1 baharu ditambah kemudian.') : null, list));
   load();
 }
 
