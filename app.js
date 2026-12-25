@@ -1,7 +1,7 @@
 'use strict';
 /* KoSEMKA v2 · one small script, no framework. Screens: Utama, Murid, Guru (unit, laporan), Admin. */
 
-const VER = '2.8.17';
+const VER = '2.8.18';
 const BASE_YEAR = '2026';
 let yearOverride = '';
 // The newest year that is open in the app. The current year follows the calendar but never goes past this one:
@@ -1711,6 +1711,37 @@ async function adminGuru(body, focusId) {
 }
 
 /* ---------- Admin: students and unit membership ---------- */
+// Student list of a new year, read from the school's own Google Sheet: check first, then apply.
+async function adminImport(body) {
+  const year = selectedYear(), out = h('div', { class: 'stack', 'aria-live': 'polite' });
+  const line = (label, n) => h('div', { class: 'li' }, h('span', { class: 'grow' }, label), h('b', {}, raw(n)));
+  const notes = (label, list, total) => list.length ? h('details', { class: 'card', open: true }, h('summary', {}, label + ' (', raw(total), ')'),
+    h('ul', { class: 'small' }, list.map(x => h('li', {}, raw(x))), total > list.length ? h('li', {}, raw('… +' + (total - list.length))) : null)) : null;
+  const check = h('button', { class: 'btn primary block', type: 'button' }, ic('check'), 'Semak senarai');
+  check.onclick = async () => {
+    busy(check, true, 'Menyemak');
+    try {
+      const r = await api('importMurid', { tahun: year });
+      if (!out.isConnected) return;
+      const go = r.bilSalah ? null : h('button', { class: 'btn primary block', type: 'button' }, ic('check'), 'Sahkan dan simpan');
+      if (go) go.onclick = async () => {
+        busy(go, true, 'Menyimpan'); check.disabled = true;
+        try {
+          const done = await api('importMurid', { tahun: year, jalankan: true, tanda: r.tanda });
+          localStorage.removeItem('ko.awam'); S.awam = null; S.unitCache = {};
+          toast('Senarai murid disimpan');
+          if (out.isConnected) out.replaceChildren(h('p', { class: 'note-box' }, 'Siap. Senarai baharu kini digunakan dalam aplikasi.'), h('div', { class: 'list' }, line('Murid dalam senarai', done.jumlah), line('Murid baharu', done.baharu), line('Masih tanpa kelas', done.tanpaKelas)));
+        } catch (err) { toast(err.message, true); busy(go, false); } finally { check.disabled = false; }
+      };
+      out.replaceChildren(h('div', { class: 'list' }, line('Murid dalam senarai', r.jumlah), line('Murid baharu', r.baharu), line('Kelas akan ditetapkan', r.kelas), line('Masih tanpa kelas', r.tanpaKelas), line('Unit akan berubah', r.unit), line('Murid keluar', r.keluar)),
+        ...[notes('Perlu dibetulkan', r.salah, r.bilSalah), notes('Perhatian', r.amaran, r.bilAmaran),
+          r.bilSalah ? h('p', { class: 'note-box' }, 'Betulkan helaian, kemudian semak sekali lagi. Belum ada apa yang disimpan.') : h('p', { class: 'muted small' }, 'Salinan sandaran dibuat dahulu. Rekod 2026 tidak diubah.'), go,
+          h('a', { class: 'btn block', href: r.pautan, target: '_blank', rel: 'noopener' }, 'Buka helaian')].filter(Boolean));
+    } catch (err) { if (out.isConnected) out.replaceChildren(h('p', { class: 'note-box' }, err.message)); } finally { busy(check, false); }
+  };
+  body.replaceChildren(h('div', { class: 'stack' }, h('button', { class: 'link', style: 'justify-self:start', onclick: () => adminMurid(body) }, '← Senarai murid'),
+    h('div', { class: 'card stack' }, h('h2', {}, 'Import senarai ' + year), h('p', { class: 'muted small', style: 'margin:0' }, 'Senarai dibaca daripada helaian Google sekolah. Semak dahulu, tiada apa disimpan sehingga anda sahkan.'), check), out));
+}
 async function adminMurid(body) {
   const aw = await getAwam();
   let kod = sessionStorage.getItem('ko.adminKelas') || '';
@@ -1776,7 +1807,8 @@ async function adminMurid(body) {
         h('label', { class: 'field' }, h('span', {}, 'Kelas'), f.kelas), h('p', { class: 'muted small', style: 'margin:0' }, 'MyKad disimpan sebagai kod rahsia dan 4 digit akhir sahaja.'), go)));
   };
   body.replaceChildren(h('div', { class: 'stack' }, h('div', { class: 'row' }, sel, h('div', { class: 'grow' }, q), aw.bawaan ? null : h('button', { class: 'btn sm', onclick: add }, ic('plus'), 'Murid')),
-    aw.bawaan ? h('p', { class: 'note-box' }, 'Tahun ini masih menggunakan senarai 2026. Perubahan di sini juga mengubah rekod 2026. Murid Tingkatan 1 baharu ditambah kemudian.') : null, list));
+    aw.bawaan ? h('p', { class: 'note-box' }, 'Tahun ini masih menggunakan senarai 2026. Perubahan di sini juga mengubah rekod 2026. Murid Tingkatan 1 baharu ditambah kemudian.') : null,
+    aw.import ? h('button', { class: 'btn block', type: 'button', onclick: () => adminImport(body) }, ic('murid'), 'Import senarai ' + aw.tahun) : null, list));
   load();
 }
 
