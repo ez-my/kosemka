@@ -249,6 +249,17 @@ const EN = {
   'Rekod murid disimpan': 'Student record saved', 'Murid tidak aktif tidak dikira dan tidak boleh semak': 'Inactive students are not counted and cannot check records',
   'Tambah murid': 'Add student', 'Murid ditambah': 'Student added', 'Murid baharu': 'New student', 'Nama penuh': 'Full name',
   'MyKad disimpan sebagai kod rahsia dan 4 digit akhir sahaja.': 'The MyKad is stored only as a secret code and its last 4 digits.',
+  // drafts and returned records
+  'Draf anda dipulihkan.': 'Your draft has been restored.', 'Sila tambah semula gambar.': 'Please add the photos again.',
+  'Buang draf': 'Discard draft', 'Buang draf ini?': 'Discard this draft?',
+  'Ada draf laporan yang belum dihantar. Log keluar dan buang draf?': 'You have report drafts that were not sent. Sign out and discard them?',
+  'Betulkan': 'Correct', 'Gantikan borang yang sedang diisi?': 'Replace the form you are filling in?', 'Catatan admin: ': 'Admin note: ',
+  'Dihantar sebagai rekod baharu. Rekod lama kekal dalam senarai.': 'This will be sent as a new record. The old one stays in the list.',
+  'Sila pilih semula guru, murid dan gambar.': 'Please choose the teachers, students and photos again.',
+  'Sebahagian murid tidak dapat dipulihkan. Semak senarai murid.': 'Some students could not be restored. Check the student list.',
+  'Kelas baharu belum ditetapkan. Pilih kelas tahun lepas.': 'New classes are not set yet. Choose last year’s class.',
+  'Belum ditetapkan': 'Not set yet',
+  'Senarai murid dan markah PAJSK hanya tersedia untuk 2026.': 'The student roster and PAJSK scores are only available for 2026.',
   // server messages
   'Akses ditolak': 'Access denied', 'Akses ditolak untuk unit ini': 'Access denied for this unit',
   'Akses ditolak: aplikasi tidak sepadan': 'Access denied: app does not match', 'Akses ditolak: e-mel belum disahkan': 'Access denied: e-mail not verified',
@@ -274,6 +285,10 @@ const EN = {
 const plural = (n, one, many) => n + ' ' + (+n === 1 ? one : many);
 const EN_RE = [
   [/^Selamat datang, /, 'Welcome, '],
+  [/^Perjumpaan Badan Beruniform & Sukan \/ Permainan$/, 'Uniformed units & sports / games meeting'],
+  [/^Perjumpaan Badan Beruniform & Kelab \/ Persatuan$/, 'Uniformed units & clubs / societies meeting'],
+  [/^Perjumpaan Kelab \/ Persatuan & Sukan \/ Permainan$/, 'Clubs / societies & sports / games meeting'],
+  [/^Perhimpunan Kokurikulum · /, 'Co-curriculum assembly · '],
   [/\bTingkatan (\d)/g, 'Form $1'],
   [/\bGred ([A-E–-])/g, 'Grade $1'], [/\bgred ([A-E])\b/g, 'grade $1'], [/\bGred PAJSK\b/g, 'PAJSK grade'],
   [/^Hadir (\d+) daripada (\d+)$/, 'Attended $1 of $2'],
