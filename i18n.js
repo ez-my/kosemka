@@ -259,6 +259,10 @@ const EN = {
   'Sebahagian murid tidak dapat dipulihkan. Semak senarai murid.': 'Some students could not be restored. Check the student list.',
   'Kelas baharu belum ditetapkan. Pilih kelas tahun lepas.': 'New classes are not set yet. Choose last year’s class.',
   'Belum ditetapkan': 'Not set yet',
+  'Murid 2026 dipaparkan naik satu tingkatan. Kelas baharu dan murid Tingkatan 1 baharu belum dimasukkan.': 'The 2026 students are shown one form up. New classes and the new Form 1 students are not added yet.',
+  'Untuk markah dan unit 2026, pilih tahun 2026 di atas.': 'For 2026 marks and units, choose the year 2026 above.',
+  'Markah PAJSK hanya tersedia untuk 2026.': 'PAJSK scores are only available for 2026.',
+  'Tahun ini masih menggunakan senarai 2026. Perubahan di sini juga mengubah rekod 2026. Murid Tingkatan 1 baharu ditambah kemudian.': 'This year still uses the 2026 list. Changes here also change the 2026 record. New Form 1 students are added later.',
   'Senarai murid dan markah PAJSK hanya tersedia untuk 2026.': 'The student roster and PAJSK scores are only available for 2026.',
   // server messages
   'Akses ditolak': 'Access denied', 'Akses ditolak untuk unit ini': 'Access denied for this unit',
