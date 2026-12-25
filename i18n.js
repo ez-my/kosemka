@@ -257,6 +257,8 @@ const EN = {
   'Dihantar sebagai rekod baharu. Rekod lama kekal dalam senarai.': 'This will be sent as a new record. The old one stays in the list.',
   'Sila pilih semula guru, murid dan gambar.': 'Please choose the teachers, students and photos again.',
   'Sebahagian murid tidak dapat dipulihkan. Semak senarai murid.': 'Some students could not be restored. Check the student list.',
+  'Kelas baharu belum ditetapkan. Pilih kelas tahun lepas.': 'New classes are not set yet. Choose last year’s class.',
+  'Belum ditetapkan': 'Not set yet',
   'Senarai murid dan markah PAJSK hanya tersedia untuk 2026.': 'The student roster and PAJSK scores are only available for 2026.',
   // server messages
   'Akses ditolak': 'Access denied', 'Akses ditolak untuk unit ini': 'Access denied for this unit',
@@ -283,6 +285,10 @@ const EN = {
 const plural = (n, one, many) => n + ' ' + (+n === 1 ? one : many);
 const EN_RE = [
   [/^Selamat datang, /, 'Welcome, '],
+  [/^Perjumpaan Badan Beruniform & Sukan \/ Permainan$/, 'Uniformed units & sports / games meeting'],
+  [/^Perjumpaan Badan Beruniform & Kelab \/ Persatuan$/, 'Uniformed units & clubs / societies meeting'],
+  [/^Perjumpaan Kelab \/ Persatuan & Sukan \/ Permainan$/, 'Clubs / societies & sports / games meeting'],
+  [/^Perhimpunan Kokurikulum · /, 'Co-curriculum assembly · '],
   [/\bTingkatan (\d)/g, 'Form $1'],
   [/\bGred ([A-E–-])/g, 'Grade $1'], [/\bgred ([A-E])\b/g, 'grade $1'], [/\bGred PAJSK\b/g, 'PAJSK grade'],
   [/^Hadir (\d+) daripada (\d+)$/, 'Attended $1 of $2'],
